@@ -141,6 +141,28 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
 #sheet dt{color:var(--muted)} #sheet dd{margin:0;overflow-wrap:anywhere}
 #sheet .name{display:flex;gap:8px}
 #sheet .name input{flex:1;height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;min-width:0}
+/* ---------- 사용자 관리 (관리자) ---------- */
+#adm{position:fixed;inset:0;z-index:26;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#adm .ahd{flex:none;display:flex;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 12px}
+#adm .ahd b{flex:1;font-size:16px}
+#adm .ahd .btn{height:40px}
+#adm .abody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.ulist{padding:4px 12px}
+.urow{appearance:none;width:100%;border:0;border-top:1px solid #e8ecee;background:none;display:flex;align-items:center;gap:10px;min-height:62px;text-align:left;padding:8px 0;color:var(--fg)}
+.urow:first-child{border-top:0}
+.urow .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.urow .t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.urow .t span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl{font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;white-space:nowrap;flex:none}
+.rl.admin{background:var(--accent);color:#fff} .rl.edit{background:var(--done-soft);color:var(--done)} .rl.view{background:var(--sunk);color:#34495a}
+.fm{display:flex;flex-direction:column;gap:12px}
+.fm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.fm input[type=email],.fm input[type=text],.fm input[type=password]{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--surface);font-size:16px;color:var(--fg)}
+.fm input:disabled{background:var(--sunk);color:var(--muted)}
+.fm .lbl{font-size:13px;color:var(--muted)}
+.fm .hint{font-size:12px;color:var(--muted);margin:0}
+.fm .err{color:var(--warn);font-size:13px;margin:0;min-height:1.2em}
+.btn.danger{color:var(--warn);border-color:#e5b9b5}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;z-index:40;max-width:calc(100% - 32px)}
 #pdfStage{position:fixed;left:-12000px;top:0}
 
@@ -317,10 +339,49 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
       <dt>마지막 동기화</dt><dd id="shLast"></dd>
       <dt>사진 파일</dt><dd id="shFiles"></dd>
       <dt>계정</dt><dd id="shEmail"></dd>
+      <dt>권한</dt><dd id="shRole"></dd>
     </dl>
     <div class="name"><input id="shName" placeholder="기록에 표시할 이름" aria-label="기록에 표시할 이름"><button class="btn" id="shNameSave">이름 저장</button></div>
     <div class="g2"><button class="btn pri" id="shSync">지금 동기화</button><button class="btn" id="shOut">로그아웃</button></div>
+    <button class="btn" id="shAdmin" hidden>사용자 관리 (아이디 · 권한 부여)</button>
     <button class="btn" id="shClose">닫기</button>
+  </div>
+</div>
+<div id="adm" hidden role="dialog" aria-modal="true" aria-label="사용자 관리">
+  <div class="ahd"><button class="btn" id="admBack" aria-label="뒤로">‹ 닫기</button><b id="admTtl">사용자 관리</b><button class="btn pri" id="admAdd">+ 사람 추가</button></div>
+  <div class="abody">
+    <div class="wrap" id="admList">
+      <p class="note">이 앱을 쓸 수 있는 사람입니다. 누르면 권한 바꾸기 · 비밀번호 다시 정하기 · 권한 빼기를 할 수 있습니다. 인터넷이 필요합니다.</p>
+      <div class="card ulist" id="admRows"><p class="note" style="padding:12px 0">불러오는 중…</p></div>
+      <div class="card"><h2>권한 종류</h2>
+        <p class="note" style="margin-top:6px"><b>관리자</b> 모든 기록 읽기 · 쓰기 + 이 사용자 관리 화면<br><b>입력</b> 모든 기록 읽기 · 쓰기 (공정률 · 일보 · 사진 · 도면 메모 · 서류)<br><b>보기만</b> 읽기 · 내려받기 · PDF 출력만. 저장은 서버가 거절합니다</p>
+      </div>
+    </div>
+    <div class="wrap" id="admForm" hidden>
+      <div class="card fm">
+        <label>이메일 (로그인 아이디)<input type="email" id="afEmail" inputmode="email" autocomplete="off" placeholder="아이디@example.com"></label>
+        <p class="hint" id="afAcct"></p>
+        <label>이름 (목록에 표시)<input type="text" id="afName" autocomplete="off" placeholder="예: 정명수 팀장"></label>
+        <div><div class="lbl">권한</div>
+          <div class="seg s3" role="group" aria-label="권한" id="afRole" style="margin-top:4px">
+            <button data-role="admin" aria-pressed="false">관리자</button><button data-role="edit" aria-pressed="true">입력</button><button data-role="view" aria-pressed="false">보기만</button>
+          </div></div>
+        <div><div class="lbl">클라우드 탭 (니움클라우드 현장 폴더)</div>
+          <div class="seg s3" role="group" aria-label="클라우드 공유" id="afCloud" style="margin-top:4px">
+            <button data-cloud="none" aria-pressed="false">공유 안 함</button><button data-cloud="read" aria-pressed="false">보기만</button><button data-cloud="write" aria-pressed="true">보기 · 올리기</button>
+          </div></div>
+        <label id="afPwBox">비밀번호 (새 계정 · 6자 이상)<input type="text" id="afPw" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="처음 로그인할 비밀번호"></label>
+        <p class="err" id="afErr" role="alert"></p>
+        <button class="btn pri" id="afSave">저장</button>
+      </div>
+      <div class="card fm" id="afMore" hidden>
+        <h2>비밀번호 다시 정하기</h2>
+        <p class="hint">같은 계정을 쓰는 그룹웨어 · 호비스 비밀번호도 함께 바뀝니다.</p>
+        <div class="name" style="display:flex;gap:8px"><input type="text" id="afPw2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="새 비밀번호 (6자 이상)" style="flex:1;min-width:0"><button class="btn" id="afPwSave">바꾸기</button></div>
+        <button class="btn danger" id="afDel">이 사람 권한 빼기</button>
+        <p class="hint">권한을 빼면 이 앱 기록을 더 볼 수 없습니다. 로그인 계정은 다른 앱에서 쓸 수 있어 지우지 않습니다.</p>
+      </div>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -611,6 +672,7 @@ STORE.onStatus(s => {
   if (!s.online) t = s.pending ? `오프라인 ${s.pending}건` : '오프라인';
   else if (s.denied) { b.classList.add('err'); t = '권한 없음'; if (!deniedShown) { deniedShown = true; toast('이 계정은 앱 사용 허용 목록에 없습니다. 관리자에게 등록을 요청하세요.'); } }
   else if (s.lastErr && !s.syncing) { b.classList.add('err'); t = '동기화 오류'; }
+  else if (s.role === 'view' && !s.pending && !s.syncing) { b.classList.add('ok'); t = '보기만'; }
   else if (s.pending || s.syncing) { b.classList.add('wait'); t = s.syncing ? '동기화 중' : `보낼 것 ${s.pending}`; }
   else { b.classList.add('ok'); t = '동기화됨'; }
   $('syncTxt').textContent = t;
@@ -625,6 +687,8 @@ function fillSheet() {
     : !h.missing ? `서버에 모두 있음 (${h.onServer}개)`
     : `서버에 없음 ${h.missing}개` + (h.requeued ? ` · 이 기기에 있어 다시 올림 (남은 것 ${s.files || 0}개)` : '') + (h.notHere ? ` · 다른 기기에만 있음 ${h.notHere}개 (그 기기에서 앱을 열어 두세요)` : '');
   $('shEmail').textContent = s.email || '-';
+  $('shRole').textContent = ROLE_NAME[s.role] || (s.denied ? '없음 (허용 목록에 없음)' : '확인 중');
+  $('shAdmin').hidden = s.role !== 'admin';
 }
 $('syncBtn').onclick = () => { $('shName').value = STORE.myName(); fillSheet(); $('sheet').hidden = false; };
 $('shClose').onclick = () => $('sheet').hidden = true;
@@ -633,6 +697,77 @@ $('shSync').onclick = () => { STORE.checkFiles(); toast('동기화와 사진 파
 $('shNameSave').onclick = async () => { await STORE.setName($('shName').value.trim()); toast('이름을 저장했습니다'); };
 $('shOut').onclick = async () => {
   try { await STORE.signOut(); location.reload(); } catch (e) { toast(e.message); }
+};
+
+/* ---------------- 사용자 관리 (관리자) ---------------- */
+const ROLE_NAME = { admin: '관리자', edit: '입력', view: '보기만' };
+const CLOUD_NAME = { none: '', read: '클라우드 보기', write: '클라우드 보기·올리기' };
+let ADM = [], AF = null;   // AF: 고치는 사람(없으면 새로 추가)
+const segVal = (id, k) => { const b = $(id).querySelector('[aria-pressed="true"]'); return b && b.dataset[k]; };
+const segSet = (id, k, v) => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[k] === v)));
+['afRole', 'afCloud'].forEach(id => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+function admView(form) { $('admList').hidden = form; $('admForm').hidden = !form; $('admAdd').hidden = form; $('admTtl').textContent = !form ? '사용자 관리' : AF ? '사람 고치기' : '사람 추가'; }
+async function admLoad() {
+  const box = $('admRows');
+  try { ADM = await STORE.admin.list() || []; }
+  catch (e) { box.innerHTML = `<p class="note" style="padding:12px 0;color:var(--warn)">${esc(e.message)}</p>`; return; }
+  const me = (SST.email || '').toLowerCase();
+  box.innerHTML = ADM.map((u, i) => `<button class="urow" data-i="${i}"><span class="t"><b>${esc(u.name || u.email.split('@')[0])}${u.email === me ? ' (나)' : ''}</b><span>${esc(u.email)}${CLOUD_NAME[u.cloud] ? ' · ' + CLOUD_NAME[u.cloud] : ''} · ${u.last_sign_in ? '마지막 로그인 ' + new Date(u.last_sign_in).toLocaleDateString('ko-KR') : u.has_account ? '로그인 전' : '계정 없음'}</span></span><span class="rl ${esc(u.role)}">${ROLE_NAME[u.role] || esc(u.role)}</span><span class="go" aria-hidden="true">›</span></button>`).join('') || '<p class="note" style="padding:12px 0">아직 아무도 없습니다.</p>';
+}
+function admOpenForm(u) {
+  AF = u || null;
+  $('afEmail').value = u ? u.email : ''; $('afEmail').disabled = !!u;
+  $('afName').value = u ? (u.name || '') : '';
+  segSet('afRole', 'role', u ? u.role : 'edit'); segSet('afCloud', 'cloud', u ? u.cloud : 'write');
+  $('afPw').value = ''; $('afPw2').value = ''; $('afErr').textContent = '';
+  $('afPwBox').hidden = !!u; $('afAcct').textContent = u ? '' : '로그인 계정이 없으면 새로 만들고, 그룹웨어 · 호비스에서 이미 쓰는 계정이면 비밀번호는 그대로 두고 권한만 줍니다.';
+  $('afMore').hidden = !u;
+  const self = u && u.email === (SST.email || '').toLowerCase();
+  $('afDel').hidden = !!self;
+  $('afRole').querySelectorAll('button').forEach(b => b.disabled = !!self && b.dataset.role !== 'admin');
+  admView(true); if (!u) $('afEmail').focus();
+}
+let acctT;
+$('afEmail').addEventListener('input', () => {
+  clearTimeout(acctT); const v = $('afEmail').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { $('afPwBox').hidden = false; return; }
+  acctT = setTimeout(async () => {
+    try {
+      const a = await STORE.admin.account(v);
+      if (v !== $('afEmail').value.trim()) return;
+      $('afPwBox').hidden = !!a.exists_account;
+      $('afAcct').textContent = a.member ? '이미 목록에 있는 사람입니다. 저장하면 이름 · 권한이 바뀝니다.' : a.exists_account ? '이미 있는 로그인 계정입니다 (그룹웨어 · 호비스 등). 비밀번호는 그대로 두고 이 앱 권한만 줍니다.' : '새 계정을 만듭니다. 처음 로그인할 비밀번호를 정해 주세요.';
+    } catch (e) {}
+  }, 400);
+});
+$('shAdmin').onclick = () => { $('sheet').hidden = true; admView(false); $('adm').hidden = false; admLoad(); };
+$('admAdd').onclick = () => admOpenForm(null);
+$('admBack').onclick = () => { if (!$('admForm').hidden) admView(false); else $('adm').hidden = true; };
+$('admRows').addEventListener('click', e => { const b = e.target.closest('.urow'); if (b) admOpenForm(ADM[+b.dataset.i]); });
+$('afSave').onclick = async () => {
+  const o = { email: $('afEmail').value.trim().toLowerCase(), name: $('afName').value.trim(), role: segVal('afRole', 'role'), cloud: segVal('afCloud', 'cloud'), password: $('afPwBox').hidden ? null : $('afPw').value };
+  $('afErr').textContent = '';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) { $('afErr').textContent = '이메일을 확인해 주세요.'; return; }
+  if (!$('afPwBox').hidden && o.password && o.password.length < 6) { $('afErr').textContent = '비밀번호는 6자 이상이어야 합니다.'; return; }
+  const btn = $('afSave'); btn.disabled = true; btn.textContent = '저장 중…';
+  try {
+    const r = await STORE.admin.save(o);
+    toast(r === 'created' ? `${o.email} 계정을 만들고 ${ROLE_NAME[o.role]} 권한을 줬습니다` : `${o.email}: ${ROLE_NAME[o.role]} 권한으로 저장했습니다`);
+    admView(false); admLoad();
+    if (o.email === (SST.email || '').toLowerCase()) STORE.syncNow();
+  } catch (e) { $('afErr').textContent = e.message; }
+  btn.disabled = false; btn.textContent = '저장';
+};
+$('afPwSave').onclick = async () => {
+  const pw = $('afPw2').value; if (pw.length < 6) { toast('비밀번호는 6자 이상이어야 합니다'); return; }
+  if (!confirm(`${AF.email} 비밀번호를 바꿀까요?\n그룹웨어 · 호비스에서도 새 비밀번호로 로그인해야 합니다.`)) return;
+  try { await STORE.admin.password(AF.email, pw); $('afPw2').value = ''; toast('비밀번호를 바꿨습니다. 본인에게 새 비밀번호를 알려 주세요'); }
+  catch (e) { toast(e.message); }
+};
+$('afDel').onclick = async () => {
+  if (!confirm(`${AF.name || AF.email} (${AF.email}) 의 공릉천교 앱 권한을 뺄까요?\n이 앱 기록을 더 볼 수 없고, 클라우드 공유도 끊깁니다. 로그인 계정은 남습니다.`)) return;
+  try { await STORE.admin.remove(AF.email); toast('권한을 뺐습니다'); admView(false); admLoad(); }
+  catch (e) { toast(e.message); }
 };
 
 /* ---------------- 데이터 구독 ---------------- */
@@ -680,6 +815,7 @@ $('loginForm').addEventListener('submit', async e => {
   const A = C.Plugins.App; if (!A) return;
   A.addListener('backButton', () => {
     if (!$('sheet').hidden) { $('sheet').hidden = true; return; }
+    if (!$('adm').hidden) { $('admBack').click(); return; }
     try { if (TAB === 'dwg' && DW().DWG && DW().DWG.back()) return; } catch (e) {}
     try { if (LAZY[TAB]) { const w = LAZY[TAB][0].contentWindow, m = w.SUBM || w.CLOUD; if (m && m.back()) return; } } catch (e) {}
     try { const pb = PW().document.getElementById('pbox'); if (pb && !pb.hidden) { PW().document.getElementById('pbClose').click(); return; } } catch (e) {}
