@@ -20,9 +20,9 @@ ITEMS = {}     # id -> cloud_items 행
 GRANTS = []
 QUOTA_USED = [0]
 TUS = {}       # id -> {'len', 'meta', 'data'}
-ROLE = ['admin']  # 권한 시험: admin · edit · view.  바꾸기: POST /__role {"role": "view"}
+ROLE = ['hq']  # 권한 시험: hq 본사 직원 · site 현장관리자 · crew 작업팀.  바꾸기: POST /__role {"role": "crew"}
 ACCOUNTS = {'test@site.kr', 'gw@site.kr'}
-MEMBERS = {'test@site.kr': {'name': '대표', 'role': 'admin', 'cloud': 'write', 'has_account': True, 'last_sign_in': '2026-11-30T07:00:00+00:00', 'added_at': 0}}
+MEMBERS = {'test@site.kr': {'name': '대표', 'role': 'hq', 'cloud': 'write', 'has_account': True, 'last_sign_in': '2026-11-30T07:00:00+00:00', 'added_at': 0}}
 MEMBER = ['on']  # 사용 허용 목록 시험: 'on' 등록됨 · 'off' 목록에 없음(기록 0건 · 저장 거절) · 'none' 허용 목록이 없는 예전 서버.  바꾸기: POST /__member {"mode": "off"}
 
 
@@ -192,8 +192,8 @@ class H(SimpleHTTPRequestHandler):
             return self.js(ROLE[0])
         if u.path.startswith('/rest/v1/rpc/gn_admin_'):   # 사용자 관리 흉내 (supabase/admin.sql)
             fn = u.path.rsplit('_', 1)[1]; b = json.loads(self.body() or b'{}')
-            if ROLE[0] != 'admin':
-                return self.js({'code': '42501', 'message': '관리자만 할 수 있습니다'}, 403)
+            if ROLE[0] != 'hq':
+                return self.js({'code': '42501', 'message': '본사 직원만 할 수 있습니다'}, 403)
             e = (b.get('p_email') or '').strip().lower()
             if fn == 'list':
                 return self.js([dict(m, email=k) for k, m in MEMBERS.items()])
@@ -216,7 +216,8 @@ class H(SimpleHTTPRequestHandler):
             MEMBER[0] = json.loads(self.body())['mode']; return self.js({'ok': 1})
         if u.path == '/rest/v1/docs':
             rows = json.loads(self.body())
-            if MEMBER[0] == 'off':
+            crew_bad = ROLE[0] == 'crew' and any(r['col'] not in ('reports', 'photos', 'photoimg', 'users') and (r['col'], r['id']) != ('config', 'site') for r in rows)
+            if MEMBER[0] == 'off' or crew_bad:
                 return self.js({'code': '42501', 'message': 'new row violates row-level security policy for table "docs"'}, 403)
             with LOCK:
                 for r in rows:

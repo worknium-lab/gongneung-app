@@ -154,7 +154,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
 .urow .t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .urow .t span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rl{font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;white-space:nowrap;flex:none}
-.rl.admin{background:var(--accent);color:#fff} .rl.edit{background:var(--done-soft);color:var(--done)} .rl.view{background:var(--sunk);color:#34495a}
+.rl.hq{background:var(--accent);color:#fff} .rl.site{background:var(--done-soft);color:var(--done)} .rl.crew{background:var(--work-soft);color:var(--work-ink)}
 .fm{display:flex;flex-direction:column;gap:12px}
 .fm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .fm input[type=email],.fm input[type=text],.fm input[type=password]{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--surface);font-size:16px;color:var(--fg)}
@@ -179,6 +179,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
   nav.tabs{max-width:880px;width:100%;margin:0 auto;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0}
   nav.tabs button{flex:1 0 0}
 }
+nav.tabs.few button{flex:1 0 0}
 @media (prefers-color-scheme:dark){ /* 현장 화면은 밝은 테마로 고정 (모듈과 일치) */ }
 </style>
 <script src="js/config.js"></script>
@@ -354,7 +355,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
       <p class="note">이 앱을 쓸 수 있는 사람입니다. 누르면 권한 바꾸기 · 비밀번호 다시 정하기 · 권한 빼기를 할 수 있습니다. 인터넷이 필요합니다.</p>
       <div class="card ulist" id="admRows"><p class="note" style="padding:12px 0">불러오는 중…</p></div>
       <div class="card"><h2>권한 종류</h2>
-        <p class="note" style="margin-top:6px"><b>관리자</b> 모든 기록 읽기 · 쓰기 + 이 사용자 관리 화면<br><b>입력</b> 모든 기록 읽기 · 쓰기 (공정률 · 일보 · 사진 · 도면 메모 · 서류)<br><b>보기만</b> 읽기 · 내려받기 · PDF 출력만. 저장은 서버가 거절합니다</p>
+        <p class="note" style="margin-top:6px"><b>본사 직원</b> 모든 기능 + 이 사용자 관리 화면(계정 만들기 · 권한 부여)<br><b>현장관리자</b> 모든 기능 (계정 부여만 빼고)<br><b>작업팀</b> 작업일보 쓰기 · 도면 보기 · 현장사진 올리기만. 다른 탭은 보이지 않고, 제출서류 · 기성 · 준공 기록은 서버에서도 막힙니다</p>
       </div>
     </div>
     <div class="wrap" id="admForm" hidden>
@@ -364,7 +365,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
         <label>이름 (목록에 표시)<input type="text" id="afName" autocomplete="off" placeholder="예: 정명수 팀장"></label>
         <div><div class="lbl">권한</div>
           <div class="seg s3" role="group" aria-label="권한" id="afRole" style="margin-top:4px">
-            <button data-role="admin" aria-pressed="false">관리자</button><button data-role="edit" aria-pressed="true">입력</button><button data-role="view" aria-pressed="false">보기만</button>
+            <button data-role="hq" aria-pressed="false">본사 직원</button><button data-role="site" aria-pressed="true">현장관리자</button><button data-role="crew" aria-pressed="false">작업팀</button>
           </div></div>
         <div><div class="lbl">클라우드 탭 (니움클라우드 현장 폴더)</div>
           <div class="seg s3" role="group" aria-label="클라우드 공유" id="afCloud" style="margin-top:4px">
@@ -417,7 +418,20 @@ window.RATE_AT = day => { try { const rp = PW() && PW().RP; return rp && rp.read
 window.DWG_FULL = on => { document.querySelector('header.top').hidden = !!on; $('tabs').hidden = !!on; };
 
 /* ---------------- 탭 ---------------- */
+/* 작업팀은 작업일보 · 현장사진 · 도면 탭만 (서버도 다른 기록 저장을 거절) */
+const CREW_TABS = ['ilbo', 'photo', 'dwg'];
+let ROLE = '';
+const tabOk = t => ROLE !== 'crew' || CREW_TABS.includes(t);
+function applyRole(r) {
+  if (r === ROLE) return; ROLE = r;
+  document.querySelectorAll('#tabs button').forEach(b => { b.hidden = !tabOk(b.dataset.t); });
+  $('tabs').classList.toggle('few', r === 'crew');
+  try { if (fDwg.contentWindow && fDwg.contentWindow.DWG_RO) fDwg.contentWindow.DWG_RO(r === 'crew'); } catch (e) {}
+  if ($('app').hidden) return;
+  if (!tabOk(TAB)) setTab('ilbo'); else tabEdge();
+}
 function setTab(t) {
+  if (!tabOk(t)) t = 'ilbo';
   TAB = t;
   document.querySelectorAll('#tabs button').forEach(b => { if (b.dataset.t === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('p-cal').hidden = t !== 'cal';
@@ -666,13 +680,12 @@ $('rpTbm').onclick = async () => { await IW().ILBO.openDate(DATE); await IW().IL
 let SST = {}, deniedShown = false;
 function fmtAgo(t) { if (!t) return '아직 없음'; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? '방금' : s < 3600 ? Math.round(s / 60) + '분 전' : new Date(t).toLocaleString('ko-KR'); }
 STORE.onStatus(s => {
-  SST = s;
+  SST = s; applyRole(s.role || '');
   const b = $('syncBtn'); b.className = 'sync';
   let t;
   if (!s.online) t = s.pending ? `오프라인 ${s.pending}건` : '오프라인';
   else if (s.denied) { b.classList.add('err'); t = '권한 없음'; if (!deniedShown) { deniedShown = true; toast('이 계정은 앱 사용 허용 목록에 없습니다. 관리자에게 등록을 요청하세요.'); } }
   else if (s.lastErr && !s.syncing) { b.classList.add('err'); t = '동기화 오류'; }
-  else if (s.role === 'view' && !s.pending && !s.syncing) { b.classList.add('ok'); t = '보기만'; }
   else if (s.pending || s.syncing) { b.classList.add('wait'); t = s.syncing ? '동기화 중' : `보낼 것 ${s.pending}`; }
   else { b.classList.add('ok'); t = '동기화됨'; }
   $('syncTxt').textContent = t;
@@ -688,7 +701,7 @@ function fillSheet() {
     : `서버에 없음 ${h.missing}개` + (h.requeued ? ` · 이 기기에 있어 다시 올림 (남은 것 ${s.files || 0}개)` : '') + (h.notHere ? ` · 다른 기기에만 있음 ${h.notHere}개 (그 기기에서 앱을 열어 두세요)` : '');
   $('shEmail').textContent = s.email || '-';
   $('shRole').textContent = ROLE_NAME[s.role] || (s.denied ? '없음 (허용 목록에 없음)' : '확인 중');
-  $('shAdmin').hidden = s.role !== 'admin';
+  $('shAdmin').hidden = s.role !== 'hq';
 }
 $('syncBtn').onclick = () => { $('shName').value = STORE.myName(); fillSheet(); $('sheet').hidden = false; };
 $('shClose').onclick = () => $('sheet').hidden = true;
@@ -700,7 +713,7 @@ $('shOut').onclick = async () => {
 };
 
 /* ---------------- 사용자 관리 (관리자) ---------------- */
-const ROLE_NAME = { admin: '관리자', edit: '입력', view: '보기만' };
+const ROLE_NAME = { hq: '본사 직원', site: '현장관리자', crew: '작업팀' };
 const CLOUD_NAME = { none: '', read: '클라우드 보기', write: '클라우드 보기·올리기' };
 let ADM = [], AF = null;   // AF: 고치는 사람(없으면 새로 추가)
 const segVal = (id, k) => { const b = $(id).querySelector('[aria-pressed="true"]'); return b && b.dataset[k]; };
@@ -718,13 +731,13 @@ function admOpenForm(u) {
   AF = u || null;
   $('afEmail').value = u ? u.email : ''; $('afEmail').disabled = !!u;
   $('afName').value = u ? (u.name || '') : '';
-  segSet('afRole', 'role', u ? u.role : 'edit'); segSet('afCloud', 'cloud', u ? u.cloud : 'write');
+  segSet('afRole', 'role', u ? u.role : 'crew'); segSet('afCloud', 'cloud', u ? u.cloud : 'none');
   $('afPw').value = ''; $('afPw2').value = ''; $('afErr').textContent = '';
   $('afPwBox').hidden = !!u; $('afAcct').textContent = u ? '' : '로그인 계정이 없으면 새로 만들고, 그룹웨어 · 호비스에서 이미 쓰는 계정이면 비밀번호는 그대로 두고 권한만 줍니다.';
   $('afMore').hidden = !u;
   const self = u && u.email === (SST.email || '').toLowerCase();
   $('afDel').hidden = !!self;
-  $('afRole').querySelectorAll('button').forEach(b => b.disabled = !!self && b.dataset.role !== 'admin');
+  $('afRole').querySelectorAll('button').forEach(b => b.disabled = !!self && b.dataset.role !== 'hq');
   admView(true); if (!u) $('afEmail').focus();
 }
 let acctT;
@@ -791,6 +804,7 @@ function watchRate() {
 /* ---------------- 시작 ---------------- */
 function startApp() {
   $('login').hidden = true; $('app').hidden = false;
+  applyRole(STORE.role());
   subscribe();
   fProg.addEventListener('load', () => { watchRate(); if (TAB === 'prog' || TAB === 'photo') setTab(TAB); setTimeout(() => TAB === 'cal' && renderCal(), 800); }, { once: true });
   fIlbo.addEventListener('load', () => { if (TAB === 'ilbo' || TAB === 'tbm') setTab(TAB); }, { once: true });

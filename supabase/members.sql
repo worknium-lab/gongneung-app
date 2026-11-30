@@ -1,6 +1,6 @@
 -- 공릉천교 앱 · 사용 허용 목록 (public.gn_members) 관리
--- ★ admin.sql 을 실행한 뒤로는 이 파일이 필요 없습니다. 관리자(worknium@gmail.com)가 앱 →
---   동기화 단추 → 「사용자 관리」에서 계정 만들기 · 권한(관리자 · 입력 · 보기만) · 클라우드 공유 · 권한 빼기를 합니다.
+-- ★ admin.sql 을 실행한 뒤로는 이 파일이 필요 없습니다. 본사 직원(worknium@gmail.com)이 앱 →
+--   동기화 단추 → 「사용자 관리」에서 계정 만들기 · 권한(본사 직원 · 현장관리자 · 작업팀) · 클라우드 공유 · 권한 빼기를 합니다.
 --   아래는 앱을 못 쓰는 상황(관리자 비밀번호 분실 등)에서 서버로 직접 고칠 때만 씁니다.
 -- 표와 권한 규칙은 setup.sql 에 있습니다. 이 파일은 계정을 넣고 빼는 절차입니다. 홈 서버 DB에서 실행합니다.
 --
@@ -13,7 +13,7 @@
 
 -- 넣기 (여러 번 실행해도 안전):
 -- insert into public.gn_members (email, name, role) values
---   ('아이디@example.com', '표시할 이름', 'edit')        -- role: admin 관리자 · edit 입력 · view 보기만
+--   ('아이디@example.com', '표시할 이름', 'site')        -- role: hq 본사 직원 · site 현장관리자 · crew 작업팀
 -- on conflict (email) do update set name = excluded.name, role = excluded.role;
 
 -- 빼기:

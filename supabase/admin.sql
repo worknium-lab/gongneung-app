@@ -1,64 +1,93 @@
--- 공릉천교 앱 · 앱 안에서 사용자 관리 (시스템 관리자가 아이디 · 권한을 직접 부여)
+-- 공릉천교 앱 · 앱 안에서 사용자 관리 (본사 직원이 아이디 · 권한을 직접 부여)
 -- 홈 서버 Supabase 스튜디오 SQL Editor 에 전체를 붙여넣고 Run. 한 번만 실행하면 되고, 여러 번 실행해도 안전합니다.
 -- setup.sql (docs · gn_members · gn_allowed) 이 먼저 실행돼 있어야 합니다 (실서버는 이미 되어 있음).
 --
--- 이 파일을 실행하면
---  · 사용 허용 목록(gn_members)에 「권한」 칸이 생깁니다: admin(관리자) · edit(입력) · view(보기만)
---      관리자: 모든 기록 읽기 · 쓰기 + 앱의 「사용자 관리」 화면
---      입력  : 모든 기록 읽기 · 쓰기 (지금까지의 모든 사용자와 같음)
---      보기만: 읽기 · 내려받기만. 기록 · 사진 · 파일 저장은 서버가 거절 (자기 표시 이름만 저장 가능)
---  · worknium@gmail.com 은 관리자가 되고, 이미 목록에 있던 사람은 「입력」 그대로입니다.
---  · 관리자는 앱 → 동기화 단추 → 「사용자 관리」에서 사람 추가(새 로그인 계정 만들기 포함) · 권한 바꾸기 ·
---    비밀번호 다시 정하기 · 클라우드 공유 · 권한 빼기를 합니다. 더 이상 스튜디오나 SQL 이 필요 없습니다.
+-- 권한 3가지 (gn_members.role)
+--   hq   본사 직원  : 모든 기능 + 앱의 「사용자 관리」(계정 만들기 · 권한 부여)
+--   site 현장관리자 : 모든 기능 (계정 부여만 빼고)
+--   crew 작업팀     : 작업일보 쓰기 · 도면 보기 · 현장사진 올리기만
+--                     (달력 · 공정률 · TBM · 보고서 · 제출서류 · 기성 · 준공 · 클라우드 탭은 앱에서 숨기고,
+--                      제출서류 · 기성 · 준공 기록과 files 버킷은 서버에서도 막음. 도면 메모 · 올리기도 서버가 거절)
+--  · worknium@gmail.com 은 본사 직원이 되고, 이미 목록에 있던 사람은 현장관리자로 이어집니다.
+--    (이 파일의 예전 판을 실행했던 서버면 admin → 본사 직원, edit → 현장관리자, view → 작업팀 으로 바뀝니다)
+--  · 본사 직원은 앱 → 동기화 단추 → 「사용자 관리」에서 사람 추가(새 로그인 계정 만들기 포함) · 권한 바꾸기 ·
+--    비밀번호 다시 정하기 · 클라우드 공유 · 권한 빼기를 합니다. 스튜디오나 SQL 이 필요 없습니다.
 --  · 로그인 계정(auth.users)은 그룹웨어 · 호비스와 같이 쓰므로, 권한을 빼도 계정 자체는 지우지 않습니다.
 --    이미 다른 앱에서 쓰는 계정은 비밀번호를 그대로 두고 권한만 줍니다.
 
 -- 1) 권한 칸
-alter table public.gn_members add column if not exists role text not null default 'edit';
-do $$ begin
-  alter table public.gn_members add constraint gn_members_role_chk check (role in ('admin', 'edit', 'view'));
-exception when duplicate_object then null; end $$;
+alter table public.gn_members add column if not exists role text;
 alter table public.gn_members add column if not exists added_by text;
+alter table public.gn_members drop constraint if exists gn_members_role_chk;
+update public.gn_members set role = case role when 'admin' then 'hq' when 'edit' then 'site' when 'view' then 'crew'
+                                              when 'hq' then 'hq' when 'crew' then 'crew' else 'site' end;
+alter table public.gn_members alter column role set default 'site';
+alter table public.gn_members alter column role set not null;
+alter table public.gn_members add constraint gn_members_role_chk check (role in ('hq', 'site', 'crew'));
 
-insert into public.gn_members (email, name, role) values ('worknium@gmail.com', '대표', 'admin')
-on conflict (email) do update set role = 'admin';
+insert into public.gn_members (email, name, role) values ('worknium@gmail.com', '대표', 'hq')
+on conflict (email) do update set role = 'hq';
 
 -- 2) 권한 확인 함수
 create or replace function public.gn_my_role() returns text
 language sql stable security definer set search_path = public as $$
   select role from public.gn_members where email = lower(coalesce(auth.jwt() ->> 'email', ''))
 $$;
-create or replace function public.gn_can_write() returns boolean
+create or replace function public.gn_can_write() returns boolean      -- 모든 기록 쓰기 (본사 · 현장관리자)
 language sql stable security definer set search_path = public as $$
-  select coalesce(public.gn_my_role() in ('admin', 'edit'), false)
+  select coalesce(public.gn_my_role() in ('hq', 'site'), false)
 $$;
-create or replace function public.gn_is_admin() returns boolean
+create or replace function public.gn_is_admin() returns boolean       -- 계정 부여 (본사 직원)
 language sql stable security definer set search_path = public as $$
-  select coalesce(public.gn_my_role() = 'admin', false)
+  select coalesce(public.gn_my_role() = 'hq', false)
 $$;
-revoke all on function public.gn_my_role(), public.gn_can_write(), public.gn_is_admin() from public, anon;
-grant execute on function public.gn_my_role(), public.gn_can_write(), public.gn_is_admin() to authenticated;
+-- 기록 읽기: 목록에 있으면 모두, 작업팀은 제출서류 · 기성 · 준공 기록 제외
+create or replace function public.gn_doc_read(p_col text, p_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case public.gn_my_role()
+    when 'hq' then true when 'site' then true
+    when 'crew' then p_col not in ('subm', 'gisung', 'gisungr', 'jungong') and not (p_col = 'config' and p_id = 'jungong')
+    else false end
+$$;
+-- 기록 쓰기: 본사 · 현장관리자는 모두, 작업팀은 작업일보(reports + 일보 저장 때 같이 저장되는 현장 정보 config/site)
+--           · 현장사진(photos, photoimg)만. 누구든 자기 표시 이름(users/<내 ID>)은 저장 가능
+create or replace function public.gn_doc_write(p_col text, p_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case public.gn_my_role()
+    when 'hq' then true when 'site' then true
+    when 'crew' then p_col in ('reports', 'photos', 'photoimg') or (p_col = 'config' and p_id = 'site')
+                     or (p_col = 'users' and p_id = auth.uid()::text)
+    else false end
+$$;
+revoke all on function public.gn_my_role(), public.gn_can_write(), public.gn_is_admin(),
+  public.gn_doc_read(text, text), public.gn_doc_write(text, text) from public, anon;
+grant execute on function public.gn_my_role(), public.gn_can_write(), public.gn_is_admin(),
+  public.gn_doc_read(text, text), public.gn_doc_write(text, text) to authenticated;
 
--- 3) 기록(docs): 목록에 있으면 읽기, 입력 · 관리자만 쓰기 (보기만 계정도 자기 이름 users/<내 ID> 는 저장 가능)
+-- 3) 기록(docs)
+drop policy if exists docs_read   on public.docs;
 drop policy if exists docs_insert on public.docs;
 drop policy if exists docs_update on public.docs;
-create policy docs_insert on public.docs for insert to authenticated
-  with check (public.gn_can_write() or (public.gn_allowed() and col = 'users' and id = auth.uid()::text));
+create policy docs_read   on public.docs for select to authenticated using (public.gn_doc_read(col, id));
+create policy docs_insert on public.docs for insert to authenticated with check (public.gn_doc_write(col, id));
 create policy docs_update on public.docs for update to authenticated
-  using (public.gn_allowed())
-  with check (public.gn_can_write() or (public.gn_allowed() and col = 'users' and id = auth.uid()::text));
+  using (public.gn_doc_read(col, id)) with check (public.gn_doc_write(col, id));
 
--- 4) 파일(photos · files 버킷): 목록에 있으면 보기, 입력 · 관리자만 올리기 · 바꾸기 · 지우기
+-- 4) 파일: photos 버킷(현장사진 · 도면 그림)은 목록에 있으면 보기 · 올리기 (작업팀 사진 올리기 포함)
+--          files 버킷(제출서류 · 기성 · 준공 첨부)은 본사 · 현장관리자만
+drop policy if exists gn_select on storage.objects;
 drop policy if exists gn_insert on storage.objects;
 drop policy if exists gn_update on storage.objects;
 drop policy if exists gn_delete on storage.objects;
-create policy gn_insert on storage.objects for insert to authenticated
-  with check (bucket_id in ('photos', 'files') and public.gn_can_write());
+create policy gn_select on storage.objects for select to authenticated using (
+  (bucket_id = 'photos' and public.gn_allowed()) or (bucket_id = 'files' and public.gn_can_write()));
+create policy gn_insert on storage.objects for insert to authenticated with check (
+  (bucket_id = 'photos' and public.gn_allowed()) or (bucket_id = 'files' and public.gn_can_write()));
 create policy gn_update on storage.objects for update to authenticated
-  using (bucket_id in ('photos', 'files') and public.gn_can_write())
-  with check (bucket_id in ('photos', 'files') and public.gn_can_write());
-create policy gn_delete on storage.objects for delete to authenticated
-  using (bucket_id in ('photos', 'files') and public.gn_can_write());
+  using ((bucket_id = 'photos' and public.gn_allowed()) or (bucket_id = 'files' and public.gn_can_write()))
+  with check ((bucket_id = 'photos' and public.gn_allowed()) or (bucket_id = 'files' and public.gn_can_write()));
+create policy gn_delete on storage.objects for delete to authenticated using (
+  (bucket_id = 'photos' and public.gn_allowed()) or (bucket_id = 'files' and public.gn_can_write()));
 
 -- 5) 클라우드 탭에 열어 줄 현장 폴더 (니움클라우드 admin 의 '01 공릉천교 내진보강공사')
 create or replace function public.gn_site_folder() returns uuid
@@ -75,12 +104,12 @@ begin
 end $$;
 revoke all on function public.gn_site_folder() from public, anon, authenticated;
 
--- 6) 관리자 화면용 함수 (관리자만 실행됨, 아니면 오류)
+-- 6) 사용자 관리 화면용 함수 (본사 직원만 실행됨, 아니면 오류)
 create or replace function public.gn_admin_guard() returns void
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.gn_is_admin() then
-    raise exception '관리자만 할 수 있습니다' using errcode = '42501';
+    raise exception '본사 직원만 할 수 있습니다' using errcode = '42501';
   end if;
 end $$;
 revoke all on function public.gn_admin_guard() from public, anon, authenticated;
@@ -101,7 +130,7 @@ begin
          u.id is not null, u.last_sign_in_at, m.added_at, m.added_by
   from public.gn_members m
   left join auth.users u on lower(u.email) = m.email
-  order by case m.role when 'admin' then 0 when 'edit' then 1 else 2 end, m.added_at;
+  order by case m.role when 'hq' then 0 when 'site' then 1 else 2 end, m.added_at;
 end $$;
 
 -- 이메일로 로그인 계정이 이미 있는지 (추가 화면에서 비밀번호 칸을 보일지 정함)
@@ -152,9 +181,9 @@ declare
 begin
   perform public.gn_admin_guard();
   if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception '이메일 형식이 맞지 않습니다'; end if;
-  if p_role not in ('admin', 'edit', 'view') then raise exception '권한 값이 맞지 않습니다'; end if;
+  if p_role not in ('hq', 'site', 'crew') then raise exception '권한 값이 맞지 않습니다'; end if;
   if coalesce(p_cloud, 'none') not in ('none', 'read', 'write') then raise exception '클라우드 값이 맞지 않습니다'; end if;
-  if v_email = v_me and p_role <> 'admin' then raise exception '내 관리자 권한은 내가 뺄 수 없습니다'; end if;
+  if v_email = v_me and p_role <> 'hq' then raise exception '내 본사 직원 권한은 내가 뺄 수 없습니다'; end if;
 
   select id into v_uid from auth.users where lower(email) = v_email;
   if v_uid is null then
@@ -215,5 +244,5 @@ grant execute on function public.gn_admin_list(), public.gn_admin_account(text),
 
 notify pgrst, 'reload schema';
 
--- 확인: worknium@gmail.com 이 admin 으로 나오면 됩니다
+-- 확인: worknium@gmail.com 이 hq(본사 직원)로 나오면 됩니다
 select email, name, role, added_at from public.gn_members order by added_at;

@@ -93,7 +93,7 @@
   async function write(col, id, data) {           // data === null → 삭제
     await load();
     if (denied() && col !== 'users') throw Object.assign(new Error(DENY_MSG()), { code: 'invalid_argument' });   // 서버 기록을 못 받은 빈 화면 위에 쓴 것이 나중에 올라가 남의 기록을 덮지 않게
-    if (viewOnly() && col !== 'users') throw Object.assign(new Error(VIEW_MSG), { code: 'permission_denied' });   // 보기만 계정: 서버도 거절하지만, 기기에 쌓였다 영영 못 올라가는 일이 없게 미리 막음
+    if (!canWriteCol(col, id)) throw Object.assign(new Error(CREW_MSG), { code: 'permission_denied' });   // 작업팀: 서버도 거절하지만, 기기에 쌓였다 영영 못 올라가는 일이 없게 미리 막음
     const k = key(col, id), del = data == null, ts = Date.now();
     if (del) colMap(col).delete(id); else colMap(col).set(id, clone(data));
     PENDING.add(k);
@@ -163,8 +163,8 @@
   }
   const user = {
     async id() { return myId(); },
-    async can() { return !!myId() && !viewOnly(); },
-    async canEdit() { return !!myId() && !viewOnly(); },
+    async can(perm) { return !!myId() && !(isCrew() && perm === 'assets.write'); },   // 작업팀은 남이 올린 사진을 지울 수 없음 (자기 사진만)
+    async canEdit() { return !!myId() && !isCrew(); },   // 남이 올린 사진 지우기 등 (본사 · 현장관리자)
     async profiles(ids) {
       await load(); const out = {}; const m = colMap('users');
       ids.forEach(i => { const u = m.get(i); out[i] = { name: (u && u.name) || '' }; });
@@ -176,8 +176,8 @@
   const URLS = new Map();
   const assets = {
     async upload(blob, opt) {
-      if (viewOnly()) throw Object.assign(new Error(VIEW_MSG), { code: 'permission_denied' });
       const file = !!(opt && opt.kind === 'file');
+      if (file && isCrew()) throw Object.assign(new Error(CREW_MSG), { code: 'permission_denied' });
       const id = (file ? 'f' : 'p') + Date.now().toString(36) + rid().slice(0, 10);
       const b = blob instanceof Blob ? blob : new Blob([blob], { type: (opt && opt.type) || 'image/jpeg' });
       await tx(['blobs', 'blobq'], 'readwrite', (bs, q) => { bs.put({ id, blob: b }); q.put({ id, op: 'up', ts: Date.now() }); });
@@ -186,7 +186,6 @@
     },
     async delete(id) {
       if (!id) return;
-      if (viewOnly()) throw Object.assign(new Error(VIEW_MSG), { code: 'permission_denied' });
       if (URLS.has(id)) { URL.revokeObjectURL(URLS.get(id)); URLS.delete(id); }
       await tx(['blobs', 'blobq'], 'readwrite', (bs, q) => { bs.delete(id); q.put({ id, op: 'del', ts: Date.now() }); });
       status(); kick();
@@ -235,13 +234,15 @@
   let access = null, accessAt = 0; // access: null 아직 모름 · true 허용 · false 목록에 없음
   const denied = () => access === false || (access === null && !!myId() && localStorage.getItem('gn-denied') === myId());
   const DENY_MSG = () => `이 계정(${localStorage.getItem('gn-email') || '-'})은 공릉천교 앱 사용 허용 목록에 없습니다. 관리자에게 계정 등록을 요청하세요. 등록되면 자동으로 동기화됩니다.`;
-  /* 권한: admin 관리자 · edit 입력 · view 보기만 (supabase/admin.sql). 권한 칸이 없는 예전 서버면 edit 로 봄 */
+  /* 권한: hq 본사 직원 · site 현장관리자 · crew 작업팀 (supabase/admin.sql). 권한 칸이 없는 예전 서버면 site 로 봄
+     작업팀은 작업일보(reports + 일보와 같이 저장되는 config/site) · 현장사진(photos, photoimg) · 자기 이름만 저장 (서버 gn_doc_write 와 같게) */
   let role = localStorage.getItem('gn-role') || '';
-  const viewOnly = () => role === 'view';
-  const VIEW_MSG = '이 계정은 「보기만」 권한입니다. 기록을 저장하려면 관리자에게 「입력」 권한을 요청하세요.';
+  const isCrew = () => role === 'crew';
+  const canWriteCol = (col, id) => !isCrew() || ['reports', 'photos', 'photoimg', 'users'].includes(col) || (col === 'config' && id === 'site');
+  const CREW_MSG = '작업팀 계정은 작업일보 · 현장사진만 저장할 수 있습니다. 다른 기능이 필요하면 본사에 권한 변경을 요청하세요.';
   async function checkRole() {
     const { data, error } = await sb.rpc('gn_my_role');
-    const r = error ? 'edit' : (data || '');
+    const r = error ? 'site' : (data || '');
     if (r !== role) { role = r; localStorage.setItem('gn-role', r); AUTHL.forEach(f => f(session)); }
   }
   const isRls = e => !!e && (e.code === '42501' || String(e.statusCode) === '403' || /row-level security/i.test(e.message || ''));
@@ -412,7 +413,7 @@
       if (isRls(e)) {                                   // 쓰던 계정이 허용 목록에서 빠진 경우 등 → 허용 여부를 바로 다시 확인
         access = null;
         try { await checkAccess(); } catch (e2) {}
-        lastErr = access === false ? DENY_MSG() : viewOnly() ? VIEW_MSG + ' (이 기기에 남은 저장 기록은 서버에 올라가지 않습니다)' : '서버가 저장을 거절했습니다 (권한 없음). 계정이 사용 허용 목록에 있는지 관리자에게 확인하세요. — ' + lastErr;
+        lastErr = access === false ? DENY_MSG() : isCrew() ? CREW_MSG + ' (이 기기에 남은 다른 기록은 서버에 올라가지 않습니다)' : '서버가 저장을 거절했습니다 (권한 없음). 계정이 사용 허용 목록에 있는지 관리자에게 확인하세요. — ' + lastErr;
       }
       console.warn('sync', e);
     }
@@ -446,7 +447,7 @@
     },
     async signOut() {
       const c = await counts();
-      if (session && !denied() && !viewOnly() && c.docs + c.files) throw new Error(   // 서버 로그인이 끊겼거나 허용 목록에 없는 계정이면 막지 않음 — 기록은 기기에 남아 다시 로그인 후 올라감
+      if (session && !denied() && !isCrew() && c.docs + c.files) throw new Error(   // 서버 로그인이 끊겼거나 허용 목록에 없는 계정이면 막지 않음 — 기록은 기기에 남아 다시 로그인 후 올라감
 `아직 서버에 못 올린 기록이 ${c.docs + c.files}건 있습니다. 인터넷 연결 후 동기화가 끝나면 로그아웃하세요.`);
       try { await sb.auth.signOut(); } catch (e) {}
       session = null; access = null; role = ''; localStorage.removeItem('gn-uid'); localStorage.removeItem('gn-denied'); localStorage.removeItem('gn-role');
@@ -457,7 +458,7 @@
     checkFiles: () => { healing = true; kick(true); },
     status,
     role: () => role,
-    /* 사용자 관리 (관리자만 — 서버 함수가 다시 확인함). 인터넷 필요 */
+    /* 사용자 관리 (본사 직원만 — 서버 함수가 다시 확인함). 인터넷 필요 */
     admin: {
       async call(fn, args) {
         if (!sb || !session) throw new Error('로그인이 필요합니다');
