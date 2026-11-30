@@ -20,6 +20,9 @@ ITEMS = {}     # id -> cloud_items 행
 GRANTS = []
 QUOTA_USED = [0]
 TUS = {}       # id -> {'len', 'meta', 'data'}
+ROLE = ['hq']  # 권한 시험: hq 본사 직원 · site 현장관리자 · crew 작업팀.  바꾸기: POST /__role {"role": "crew"}
+ACCOUNTS = {'test@site.kr', 'gw@site.kr'}
+MEMBERS = {'test@site.kr': {'name': '대표', 'role': 'hq', 'cloud': 'write', 'has_account': True, 'last_sign_in': '2026-11-30T07:00:00+00:00', 'added_at': 0}}
 MEMBER = ['on']  # 사용 허용 목록 시험: 'on' 등록됨 · 'off' 목록에 없음(기록 0건 · 저장 거절) · 'none' 허용 목록이 없는 예전 서버.  바꾸기: POST /__member {"mode": "off"}
 
 
@@ -185,11 +188,36 @@ class H(SimpleHTTPRequestHandler):
             if MEMBER[0] == 'none':
                 return self.js({'code': 'PGRST202', 'message': 'Could not find the function public.gn_allowed without parameters in the schema cache'}, 404)
             return self.js(MEMBER[0] == 'on')
+        if u.path == '/rest/v1/rpc/gn_my_role':
+            return self.js(ROLE[0])
+        if u.path.startswith('/rest/v1/rpc/gn_admin_'):   # 사용자 관리 흉내 (supabase/admin.sql)
+            fn = u.path.rsplit('_', 1)[1]; b = json.loads(self.body() or b'{}')
+            if ROLE[0] != 'hq':
+                return self.js({'code': '42501', 'message': '본사 직원만 할 수 있습니다'}, 403)
+            e = (b.get('p_email') or '').strip().lower()
+            if fn == 'list':
+                return self.js([dict(m, email=k) for k, m in MEMBERS.items()])
+            if fn == 'account':
+                return self.js([{'exists_account': e in ACCOUNTS, 'member': e in MEMBERS}])
+            if fn == 'save':
+                new = e not in ACCOUNTS
+                if new and len(b.get('p_password') or '') < 6:
+                    return self.js({'code': 'P0001', 'message': '새 계정입니다. 비밀번호를 6자 이상 정해 주세요'}, 400)
+                ACCOUNTS.add(e)
+                MEMBERS[e] = {'name': b.get('p_name'), 'role': b['p_role'], 'cloud': b.get('p_cloud') or 'none', 'has_account': True, 'last_sign_in': None, 'added_at': time.time()}
+                return self.js('created' if new else 'updated')
+            if fn == 'password':
+                return self.js(None)
+            if fn == 'remove':
+                MEMBERS.pop(e, None); return self.js(None)
+        if u.path == '/__role':
+            ROLE[0] = json.loads(self.body())['role']; return self.js({'ok': 1})
         if u.path == '/__member':
             MEMBER[0] = json.loads(self.body())['mode']; return self.js({'ok': 1})
         if u.path == '/rest/v1/docs':
             rows = json.loads(self.body())
-            if MEMBER[0] == 'off':
+            crew_bad = ROLE[0] == 'crew' and any(r['col'] not in ('reports', 'photos', 'photoimg', 'users') and (r['col'], r['id']) != ('config', 'site') for r in rows)
+            if MEMBER[0] == 'off' or crew_bad:
                 return self.js({'code': '42501', 'message': 'new row violates row-level security policy for table "docs"'}, 403)
             with LOCK:
                 for r in rows:

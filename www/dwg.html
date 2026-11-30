@@ -99,6 +99,10 @@ button{cursor:pointer}
 #info .two{display:grid;grid-template-columns:110px 1fr;gap:8px}
 #info .chips{flex-wrap:wrap}
 #info .row{display:flex;gap:8px;flex-wrap:wrap}
+/* 작업팀: 도면 보기만 (올리기 · 묶음 삭제 · 메모 · 도면 정보 고치기 숨김) */
+body.ro #upBtn,body.ro #upHint,body.ro [data-delset],body.ro .vbot [data-tool="pen"],body.ro .vbot [data-tool="hl"],body.ro .vbot [data-tool="eraser"],
+body.ro #swatches,body.ro #widths,body.ro #vUndo,body.ro #vRedo,body.ro #vFinger,body.ro .vbot .sep{display:none!important}
+body.ro #vTitle{cursor:default}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;z-index:20;max-width:calc(100% - 32px)}
 </style>
 </head>
@@ -361,7 +365,12 @@ vp.addEventListener('dblclick', e => { const r = vp.getBoundingClientRect(); zoo
 /* 포인터: S펜은 항상 그리기, 손가락은 이동·확대 (손가락 쓰기를 켜면 한 손가락은 그리기), 마우스는 도구에 따름 */
 const P = new Map(); let pinch = null, drawing = null, erasing = false;
 const toImg = (e) => { const r = vp.getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.s, (e.clientY - r.top - view.y) / view.s]; };
+/* 작업팀이면 보기만: 부모 앱이 권한을 알려 줌 */
+let RO = false;
+window.DWG_RO = on => { RO = !!on; document.body.classList.toggle('ro', RO); if (RO) { const h = document.querySelector('.vbot [data-tool="hand"]'); if (h) h.click(); } };
+try { const S = window.STORE || parent.STORE; if (S && S.role && S.role() === 'crew') window.DWG_RO(true); } catch (e) {}
 function wantsDraw(e) {
+  if (RO) return false;
   if (tool === 'hand' && e.pointerType !== 'pen') return false;
   if (e.pointerType === 'pen') return true;
   if (e.pointerType === 'mouse') return e.button === 0;
@@ -468,7 +477,7 @@ function openInfo() {
   renderILocs(); $('info').hidden = false;
 }
 function renderILocs() { $('iLocs').innerHTML = LOCS.map(l => `<button data-il="${l}" aria-pressed="${iLocs.includes(l)}">${l}</button>`).join(''); }
-$('vTitle').onclick = openInfo; $('vTitle').onkeydown = e => { if (e.key === 'Enter') openInfo(); };
+$('vTitle').onclick = () => { if (!RO) openInfo(); }; $('vTitle').onkeydown = e => { if (e.key === 'Enter' && !RO) openInfo(); };
 $('iLocs').addEventListener('click', e => { const b = e.target.closest('[data-il]'); if (!b) return; const l = b.dataset.il; iLocs = iLocs.includes(l) ? iLocs.filter(x => x !== l) : [...iLocs, l]; renderILocs(); });
 $('iClose').onclick = () => $('info').hidden = true;
 $('iSave').onclick = async () => {
@@ -488,7 +497,7 @@ $('iClear').onclick = () => {
 /* 키보드 (PC) */
 document.addEventListener('keydown', e => {
   if ($('viewer').hidden || e.target.tagName === 'INPUT') return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? $('vRedo') : $('vUndo')).click(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { if (RO) return; e.preventDefault(); (e.shiftKey ? $('vRedo') : $('vUndo')).click(); }
   else if (e.key === 'Escape') { if (!$('info').hidden) $('info').hidden = true; else closeViewer(); }
   else if (e.key === 'ArrowLeft' && e.altKey) step(-1);
   else if (e.key === 'ArrowRight' && e.altKey) step(1);

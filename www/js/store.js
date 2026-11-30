@@ -93,6 +93,7 @@
   async function write(col, id, data) {           // data === null → 삭제
     await load();
     if (denied() && col !== 'users') throw Object.assign(new Error(DENY_MSG()), { code: 'invalid_argument' });   // 서버 기록을 못 받은 빈 화면 위에 쓴 것이 나중에 올라가 남의 기록을 덮지 않게
+    if (!canWriteCol(col, id)) throw Object.assign(new Error(CREW_MSG), { code: 'permission_denied' });   // 작업팀: 서버도 거절하지만, 기기에 쌓였다 영영 못 올라가는 일이 없게 미리 막음
     const k = key(col, id), del = data == null, ts = Date.now();
     if (del) colMap(col).delete(id); else colMap(col).set(id, clone(data));
     PENDING.add(k);
@@ -162,8 +163,8 @@
   }
   const user = {
     async id() { return myId(); },
-    async can() { return !!myId(); },
-    async canEdit() { return !!myId(); },
+    async can(perm) { return !!myId() && !(isCrew() && perm === 'assets.write'); },   // 작업팀은 남이 올린 사진을 지울 수 없음 (자기 사진만)
+    async canEdit() { return !!myId() && !isCrew(); },   // 남이 올린 사진 지우기 등 (본사 · 현장관리자)
     async profiles(ids) {
       await load(); const out = {}; const m = colMap('users');
       ids.forEach(i => { const u = m.get(i); out[i] = { name: (u && u.name) || '' }; });
@@ -176,6 +177,7 @@
   const assets = {
     async upload(blob, opt) {
       const file = !!(opt && opt.kind === 'file');
+      if (file && isCrew()) throw Object.assign(new Error(CREW_MSG), { code: 'permission_denied' });
       const id = (file ? 'f' : 'p') + Date.now().toString(36) + rid().slice(0, 10);
       const b = blob instanceof Blob ? blob : new Blob([blob], { type: (opt && opt.type) || 'image/jpeg' });
       await tx(['blobs', 'blobq'], 'readwrite', (bs, q) => { bs.put({ id, blob: b }); q.put({ id, op: 'up', ts: Date.now() }); });
@@ -229,17 +231,30 @@
   let syncing = false, again = false, lastOk = 0, lastErr = '', timer = 0, chan = null;
   /* 사용 허용 목록: 서버(public.gn_members)에 등록된 계정만 기록을 읽고 쓸 수 있음 (supabase/members.sql)
      등록 안 된 계정은 로그인은 되지만 서버가 기록을 0건으로 돌려주고 저장을 거절함 → 빈 화면 + 알 수 없는 오류 대신 바로 알려 줌 */
-  let access = null;              // null 아직 모름 · true 허용 · false 목록에 없음
+  let access = null, accessAt = 0; // access: null 아직 모름 · true 허용 · false 목록에 없음
   const denied = () => access === false || (access === null && !!myId() && localStorage.getItem('gn-denied') === myId());
   const DENY_MSG = () => `이 계정(${localStorage.getItem('gn-email') || '-'})은 공릉천교 앱 사용 허용 목록에 없습니다. 관리자에게 계정 등록을 요청하세요. 등록되면 자동으로 동기화됩니다.`;
+  /* 권한: hq 본사 직원 · site 현장관리자 · crew 작업팀 (supabase/admin.sql). 권한 칸이 없는 예전 서버면 site 로 봄
+     작업팀은 작업일보(reports + 일보와 같이 저장되는 config/site) · 현장사진(photos, photoimg) · 자기 이름만 저장 (서버 gn_doc_write 와 같게) */
+  let role = localStorage.getItem('gn-role') || '';
+  const isCrew = () => role === 'crew';
+  const canWriteCol = (col, id) => !isCrew() || ['reports', 'photos', 'photoimg', 'users'].includes(col) || (col === 'config' && id === 'site');
+  const CREW_MSG = '작업팀 계정은 작업일보 · 현장사진만 저장할 수 있습니다. 다른 기능이 필요하면 본사에 권한 변경을 요청하세요.';
+  async function checkRole() {
+    const { data, error } = await sb.rpc('gn_my_role');
+    const r = error ? 'site' : (data || '');
+    if (r !== role) { role = r; localStorage.setItem('gn-role', r); AUTHL.forEach(f => f(session)); }
+  }
   const isRls = e => !!e && (e.code === '42501' || String(e.statusCode) === '403' || /row-level security/i.test(e.message || ''));
   async function checkAccess() {
+    accessAt = Date.now();
     const { data, error } = await sb.rpc('gn_allowed');
     if (error) {
       if (error.code === 'PGRST202' || error.code === '42883' || /could not find the function/i.test(error.message || '')) access = true;   // 허용 목록이 없는 서버(예전 설정 · 시험용)
       else throw error;
     } else access = data !== false;
     if (access) localStorage.removeItem('gn-denied'); else localStorage.setItem('gn-denied', myId());
+    if (access) { try { await checkRole(); } catch (e) {} }
     return access;
   }
   const ST = new Set();
@@ -249,7 +264,7 @@
   }
   async function status() {
     const c = await counts().catch(() => ({ docs: PENDING.size, files: 0 }));
-    const s = { ready: READY, online: navigator.onLine, signedIn: !!session, denied: denied(), pending: c.docs + c.files, files: c.files, syncing, lastOk, lastErr, heal: Object.assign({}, HEAL), email: localStorage.getItem('gn-email') || '' };
+    const s = { ready: READY, online: navigator.onLine, signedIn: !!session, denied: denied(), role, pending: c.docs + c.files, files: c.files, syncing, lastOk, lastErr, heal: Object.assign({}, HEAL), email: localStorage.getItem('gn-email') || '' };
     ST.forEach(f => f(s));
     return s;
   }
@@ -377,6 +392,7 @@
     syncing = true; status();
     try {
       await load();
+      if (access === true && Date.now() - accessAt > 300000) access = null;   // 관리자가 권한을 바꿨을 수 있으니 5분마다 다시 확인
       if (access !== true && !(await checkAccess())) {   // 목록에 없으면 받기 · 올리기를 하지 않음 (어차피 0건 · 거절)
         lastErr = DENY_MSG(); syncing = false; status();
         if (again) { again = false; kick(); }
@@ -397,7 +413,7 @@
       if (isRls(e)) {                                   // 쓰던 계정이 허용 목록에서 빠진 경우 등 → 허용 여부를 바로 다시 확인
         access = null;
         try { await checkAccess(); } catch (e2) {}
-        lastErr = access === false ? DENY_MSG() : '서버가 저장을 거절했습니다 (권한 없음). 계정이 사용 허용 목록에 있는지 관리자에게 확인하세요. — ' + lastErr;
+        lastErr = access === false ? DENY_MSG() : isCrew() ? CREW_MSG + ' (이 기기에 남은 다른 기록은 서버에 올라가지 않습니다)' : '서버가 저장을 거절했습니다 (권한 없음). 계정이 사용 허용 목록에 있는지 관리자에게 확인하세요. — ' + lastErr;
       }
       console.warn('sync', e);
     }
@@ -423,7 +439,7 @@
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
       session = data.session; localStorage.setItem('gn-uid', session.user.id); localStorage.setItem('gn-email', email);
-      access = null; localStorage.removeItem('gn-denied');
+      access = null; role = ''; localStorage.removeItem('gn-denied'); localStorage.removeItem('gn-role');
       await load();
       const u = colMap('users').get(session.user.id);
       if (!u) await write('users', session.user.id, { name: email.split('@')[0], email });
@@ -431,16 +447,35 @@
     },
     async signOut() {
       const c = await counts();
-      if (session && !denied() && c.docs + c.files) throw new Error(   // 서버 로그인이 끊겼거나 허용 목록에 없는 계정이면 막지 않음 — 기록은 기기에 남아 다시 로그인 후 올라감
+      if (session && !denied() && !isCrew() && c.docs + c.files) throw new Error(   // 서버 로그인이 끊겼거나 허용 목록에 없는 계정이면 막지 않음 — 기록은 기기에 남아 다시 로그인 후 올라감
 `아직 서버에 못 올린 기록이 ${c.docs + c.files}건 있습니다. 인터넷 연결 후 동기화가 끝나면 로그아웃하세요.`);
       try { await sb.auth.signOut(); } catch (e) {}
-      session = null; access = null; localStorage.removeItem('gn-uid'); localStorage.removeItem('gn-denied');
+      session = null; access = null; role = ''; localStorage.removeItem('gn-uid'); localStorage.removeItem('gn-denied'); localStorage.removeItem('gn-role');
     },
     onStatus: f => { ST.add(f); status(); return () => ST.delete(f); },
     onAuth: f => { AUTHL.add(f); return () => AUTHL.delete(f); },
     syncNow: () => kick(true),
     checkFiles: () => { healing = true; kick(true); },
     status,
+    role: () => role,
+    /* 사용자 관리 (본사 직원만 — 서버 함수가 다시 확인함). 인터넷 필요 */
+    admin: {
+      async call(fn, args) {
+        if (!sb || !session) throw new Error('로그인이 필요합니다');
+        if (!navigator.onLine) throw new Error('사용자 관리는 인터넷 연결이 필요합니다');
+        const { data, error } = await sb.rpc(fn, args || {});
+        if (error) {
+          if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) throw new Error('서버에 사용자 관리 설정이 아직 없습니다 (supabase/admin.sql 을 한 번 실행하세요)');
+          throw new Error(error.message || String(error));
+        }
+        return data;
+      },
+      list() { return this.call('gn_admin_list'); },
+      async account(email) { const r = await this.call('gn_admin_account', { p_email: email }); return (r && r[0]) || { exists_account: false, member: false }; },
+      save(o) { return this.call('gn_admin_save', { p_email: o.email, p_name: o.name || '', p_role: o.role, p_cloud: o.cloud || 'none', p_password: o.password || null }); },
+      password(email, pw) { return this.call('gn_admin_password', { p_email: email, p_password: pw }); },
+      remove(email) { return this.call('gn_admin_remove', { p_email: email }); },
+    },
     sb,                                  // 클라우드 탭이 니움클라우드(groupware)를 읽고 쓸 때 씀
     db, assets, downloads, user,
     async setName(name) { const id = myId(); if (!id) return; const cur = colMap('users').get(id) || {}; await write('users', id, { ...cur, name }); },
