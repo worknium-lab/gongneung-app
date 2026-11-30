@@ -355,7 +355,7 @@ nav.tabs.few button{flex:1 0 0}
       <p class="note">이 앱을 쓸 수 있는 사람입니다. 누르면 권한 바꾸기 · 비밀번호 다시 정하기 · 권한 빼기를 할 수 있습니다. 인터넷이 필요합니다.</p>
       <div class="card ulist" id="admRows"><p class="note" style="padding:12px 0">불러오는 중…</p></div>
       <div class="card"><h2>권한 종류</h2>
-        <p class="note" style="margin-top:6px"><b>본사 직원</b> 모든 기능 + 이 사용자 관리 화면(계정 만들기 · 권한 부여)<br><b>현장관리자</b> 모든 기능 (계정 부여만 빼고)<br><b>작업팀</b> 작업일보 쓰기 · 도면 보기 · 현장사진 올리기만. 다른 탭은 보이지 않고, 제출서류 · 기성 · 준공 기록은 서버에서도 막힙니다</p>
+        <p class="note" style="margin-top:6px"><b>본사 직원</b> 모든 기능 + 이 사용자 관리 화면(계정 만들기 · 권한 부여)<br><b>현장관리자</b> 모든 기능 (계정 부여만 빼고)<br><b>작업팀</b> 작업일보 · TBM 쓰기 · 현장사진 보기 · 올리기 · 도면 보기만. 다른 탭은 보이지 않고, 제출서류 · 기성 · 준공 기록은 서버에서도 막힙니다</p>
       </div>
     </div>
     <div class="wrap" id="admForm" hidden>
@@ -418,8 +418,8 @@ window.RATE_AT = day => { try { const rp = PW() && PW().RP; return rp && rp.read
 window.DWG_FULL = on => { document.querySelector('header.top').hidden = !!on; $('tabs').hidden = !!on; };
 
 /* ---------------- 탭 ---------------- */
-/* 작업팀은 작업일보 · 현장사진 · 도면 탭만 (서버도 다른 기록 저장을 거절) */
-const CREW_TABS = ['ilbo', 'photo', 'dwg'];
+/* 작업팀은 작업일보 · TBM · 현장사진 · 도면 탭만 (서버도 다른 기록 저장을 거절) */
+const CREW_TABS = ['ilbo', 'tbm', 'photo', 'dwg'];
 let ROLE = '';
 const tabOk = t => ROLE !== 'crew' || CREW_TABS.includes(t);
 function applyRole(r) {
@@ -431,7 +431,7 @@ function applyRole(r) {
   if (!tabOk(TAB)) setTab('ilbo'); else tabEdge();
 }
 function setTab(t) {
-  if (!tabOk(t)) t = 'ilbo';
+  if (!tabOk(t)) { if (TAB && tabOk(TAB) && !$('app').hidden) { toast('작업팀 계정에서는 쓸 수 없는 화면입니다'); return; } t = 'ilbo'; }
   TAB = t;
   document.querySelectorAll('#tabs button').forEach(b => { if (b.dataset.t === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('p-cal').hidden = t !== 'cal';
