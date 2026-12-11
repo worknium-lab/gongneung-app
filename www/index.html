@@ -77,7 +77,19 @@ nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 
-/* ---------- 달력 ---------- */
+/* ---------- 홈: 최근 공지 ---------- */
+.nt{padding:4px 12px 10px}
+.nt .h{display:flex;align-items:center;justify-content:space-between}
+.nt .all,.nt .one{appearance:none;border:0;background:none;padding:0;color:var(--fg);text-align:left}
+.nt .all{min-height:44px;font-size:13px;font-weight:600;color:var(--accent)}
+.nt .one{width:100%;display:flex;gap:12px;align-items:center}
+.nt .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.nt .x{font-size:14px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt .m{font-size:12px;color:var(--muted)} .nt .m b{font-weight:600;color:var(--accent)}
+.nt img{flex:none;width:64px;height:64px;border-radius:8px;object-fit:cover;background:#dbe3e8}
+.nt img:not([src]){visibility:hidden}
+
+/* ---------- 홈: 달력 ---------- */
 .monthbar{display:flex;align-items:center;gap:6px}
 .monthbar .mid{flex:1;display:flex;align-items:baseline;justify-content:center;gap:8px}
 .monthbar .mid b{font-family:var(--f-num);font-size:17px}
@@ -221,9 +233,10 @@ nav.tabs.few button{flex:1 0 0}
   </header>
 
   <main>
-    <!-- 달력 -->
+    <!-- 홈: 최근 공지 + 달력 -->
     <section class="pane" id="p-cal">
       <div class="wrap">
+        <div class="card nt" id="ntCard"></div>
         <div class="card" style="padding:8px">
           <div class="dow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
           <div class="cal" id="calGrid" style="margin-top:4px"></div>
@@ -251,6 +264,9 @@ nav.tabs.few button{flex:1 0 0}
 
     <!-- 작업일보 + TBM: 일보 모듈 -->
     <iframe class="frame off" id="fIlbo" title="작업일보·TBM"></iframe>
+
+    <!-- 공지사항: 피드 · 댓글 · 쓰기 (처음 열 때 불러옴) -->
+    <iframe class="frame off" id="fNotice" title="공지사항"></iframe>
 
     <!-- 도면: 도면 모듈 (처음 열 때 불러옴) -->
     <iframe class="frame off" id="fDwg" title="도면"></iframe>
@@ -318,7 +334,8 @@ nav.tabs.few button{flex:1 0 0}
   </main>
 
   <nav class="tabs" aria-label="화면 이동" id="tabs">
-    <button data-t="cal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/></svg>달력</button>
+    <button data-t="cal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></svg>홈</button>
+    <button data-t="notice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4l11 4V6zM14 8.5h2a3.5 3.5 0 0 1 0 7h-2M6 15.2V19h3v-2.7"/></svg>공지사항</button>
     <button data-t="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 16V9M11 16V5M16 16v-5M21 16V8"/></svg>공정률</button>
     <button data-t="ilbo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8 11h8M8 15h8M8 18h5"/></svg>작업일보</button>
     <button data-t="tbm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0v2H4z"/><path d="M12 6V4M2 18h20"/></svg>TBM</button>
@@ -355,7 +372,7 @@ nav.tabs.few button{flex:1 0 0}
       <p class="note">이 앱을 쓸 수 있는 사람입니다. 누르면 권한 바꾸기 · 비밀번호 다시 정하기 · 권한 빼기를 할 수 있습니다. 인터넷이 필요합니다.</p>
       <div class="card ulist" id="admRows"><p class="note" style="padding:12px 0">불러오는 중…</p></div>
       <div class="card"><h2>권한 종류</h2>
-        <p class="note" style="margin-top:6px"><b>본사 직원</b> 모든 기능 + 이 사용자 관리 화면(계정 만들기 · 권한 부여)<br><b>현장관리자</b> 모든 기능 (계정 부여만 빼고)<br><b>작업팀</b> 작업일보 · TBM 쓰기 · 현장사진 보기 · 올리기 · 도면 보기만. 다른 탭은 보이지 않고, 제출서류 · 기성 · 준공 기록은 서버에서도 막힙니다</p>
+        <p class="note" style="margin-top:6px"><b>본사 직원</b> 모든 기능 + 이 사용자 관리 화면(계정 만들기 · 권한 부여)<br><b>현장관리자</b> 모든 기능 (계정 부여만 빼고)<br><b>작업팀</b> 공지 보기 · 댓글 · 작업일보 · TBM 쓰기 · 현장사진 보기 · 올리기 · 도면 보기만. 다른 탭은 보이지 않고, 제출서류 · 기성 · 준공 기록은 서버에서도 막힙니다</p>
       </div>
     </div>
     <div class="wrap" id="admForm" hidden>
@@ -408,18 +425,18 @@ let TAB = 'cal';
 let REPORTS = {}, PHOTOS = [];
 const fProg = $('fProg'), fIlbo = $('fIlbo'), fDwg = $('fDwg'), fSubm = $('fSubm');
 /* 처음 열 때 불러오는 화면들: 탭 이름 → [틀, 주소] */
-const LAZY = { subm: [fSubm, 'subm.html'], gisung: [$('fGisung'), 'subm.html?c=gisung'], jungong: [$('fJungong'), 'subm.html?c=jungong'], cloud: [$('fCloud'), 'cloud.html'] };
+const LAZY = { notice: [$('fNotice'), 'notice.html'], subm: [fSubm, 'subm.html'], gisung: [$('fGisung'), 'subm.html?c=gisung'], jungong: [$('fJungong'), 'subm.html?c=jungong'], cloud: [$('fCloud'), 'cloud.html'] };
 const DW = () => fDwg.contentWindow;
 const PW = () => fProg.contentWindow, IW = () => fIlbo.contentWindow;
 window.START_DATE = DATE;
 window.RATE_AT = day => { try { const rp = PW() && PW().RP; return rp && rp.ready() ? rp.rateAt(day) : null; } catch (e) { return null; } };
 
-/* 도면 전체 화면: 위 머리말과 아래 탭을 잠시 숨김 */
+/* 도면 전체 화면 · 공지 상세와 쓰기: 위 머리말과 아래 탭을 잠시 숨김 */
 window.DWG_FULL = on => { document.querySelector('header.top').hidden = !!on; $('tabs').hidden = !!on; };
 
 /* ---------------- 탭 ---------------- */
-/* 작업팀은 작업일보 · TBM · 현장사진 · 도면 탭만 (서버도 다른 기록 저장을 거절) */
-const CREW_TABS = ['ilbo', 'tbm', 'photo', 'dwg'];
+/* 작업팀은 공지사항(보기 · 댓글) · 작업일보 · TBM · 현장사진 · 도면 탭만 (서버도 다른 기록 저장을 거절) */
+const CREW_TABS = ['notice', 'ilbo', 'tbm', 'photo', 'dwg'];
 let ROLE = '';
 const tabOk = t => ROLE !== 'crew' || CREW_TABS.includes(t);
 function applyRole(r) {
@@ -453,7 +470,7 @@ function setTab(t) {
     if (t === 'photo') { PW().show('photos'); PW().PH && PW().PH.setDay(DATE); }
     if (t === 'ilbo' || t === 'tbm') IW().ILBO && IW().ILBO.setView(t);
   } catch (e) {}
-  if (t === 'cal') renderCal();
+  if (t === 'cal') { renderNotice(); renderCal(); }
   if (t === 'report') renderReport();
   try { localStorage.setItem('gn-tab', t); } catch (e) {}
   tabEdge();
@@ -487,6 +504,27 @@ $('dNext').onclick = () => setDate(addDays(DATE, 1));
 $('dPick').addEventListener('change', e => setDate(e.target.value));
 $('mPrev').onclick = () => { const d = parse(MONTH + '-01'); d.setMonth(d.getMonth() - 1); MONTH = iso(d).slice(0, 7); renderCal(); };
 $('mNext').onclick = () => { const d = parse(MONTH + '-01'); d.setMonth(d.getMonth() + 1); MONTH = iso(d).slice(0, 7); renderCal(); };
+
+/* ---------------- 홈: 최근 공지 ---------------- */
+let NOTICES = [], NCMT = {};
+function renderNotice() {
+  const n = NOTICES[0], c = n ? NCMT[n.id] || 0 : 0, im = n && n.imgs && n.imgs[0];
+  let w = '';
+  if (n) { const d = new Date(n.at), k = iso(d); w = `${k === iso(new Date()) ? '오늘' : short(k)} ${p2(d.getHours())}:${p2(d.getMinutes())}`; }
+  const h = `<div class="h"><h2>최근 공지</h2><button class="all" data-nt="">전체 보기 ›</button></div>` + (n
+    ? `<button class="one" data-nt="${esc(n.id)}"><span class="t"><span class="x">${esc(n.text || `사진 ${n.imgs.length}장`)}</span><span class="m">${esc(n.byName)} · ${w}${c ? ` · <b>댓글 ${c}</b>` : ''}</span></span>${im ? `<img data-a="${esc(im.th || im.img)}" alt="">` : ''}</button>`
+    : '<p class="note">아직 올린 공지가 없습니다.</p>');
+  const box = $('ntCard'); if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; }
+  const el = box.querySelector('img:not([src])');   // 올린 기기에서 아직 전송 중이면 비어 있음 → 다음에 다시
+  if (el) STORE.assets.url(el.dataset.a).then(u => { if (u) el.src = u; }).catch(() => {});
+}
+$('ntCard').addEventListener('click', e => {
+  const b = e.target.closest('[data-nt]'); if (!b) return;
+  setTab('notice'); const id = b.dataset.nt; if (!id) return;
+  const w = $('fNotice').contentWindow;
+  if (w && w.NOTICE) w.NOTICE.open(id); else window.NOTICE_WANT = id;   // 처음 여는 중이면 다 불러온 뒤 엶
+});
+setInterval(() => { if (TAB === 'cal' && !document.hidden) renderNotice(); }, 15000);
 
 /* ---------------- 달력 ---------------- */
 const laborOf = r => r && r.labor ? Object.values(r.labor).reduce((a, b) => a + (+b || 0), 0) : 0;
@@ -791,6 +829,8 @@ function subscribe() {
     renderDateBar(); if (TAB === 'cal') renderCal(); if (TAB === 'report') renderReport();
   });
   STORE.db.collection('photos').onSnapshot(s => { PHOTOS = s.docs.map(d => Object.assign({ id: d.id }, d.data())); if (TAB === 'cal') renderCal(); if (TAB === 'report') renderReport(); });
+  STORE.db.collection('notice').onSnapshot(s => { NOTICES = s.docs.map(d => Object.assign({}, d.data(), { id: d.id })).sort((a, b) => b.at - a.at); renderNotice(); });
+  STORE.db.collection('ncmt').onSnapshot(s => { NCMT = {}; s.docs.forEach(d => { const c = d.data(); if (c && c.n) NCMT[c.n] = (NCMT[c.n] || 0) + 1; }); renderNotice(); });
   STORE.db.doc('config/site').onSnapshot(s => { SITE = s.data() || {}; if (SITE.name) $('siteLine').textContent = SITE.name; });
   STORE.db.collection('log').onSnapshot(() => { if (TAB === 'cal') setTimeout(renderCal, 300); });
 }
@@ -823,7 +863,7 @@ $('loginForm').addEventListener('submit', async e => {
   $('lgBtn').disabled = false; $('lgBtn').textContent = '로그인';
 });
 
-/* 안드로이드 뒤로 가기: 달력으로, 달력이면 앱 내리기 */
+/* 안드로이드 뒤로 가기: 홈으로, 홈이면 앱 내리기 */
 (function () {
   const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
   const A = C.Plugins.App; if (!A) return;
@@ -831,7 +871,7 @@ $('loginForm').addEventListener('submit', async e => {
     if (!$('sheet').hidden) { $('sheet').hidden = true; return; }
     if (!$('adm').hidden) { $('admBack').click(); return; }
     try { if (TAB === 'dwg' && DW().DWG && DW().DWG.back()) return; } catch (e) {}
-    try { if (LAZY[TAB]) { const w = LAZY[TAB][0].contentWindow, m = w.SUBM || w.CLOUD; if (m && m.back()) return; } } catch (e) {}
+    try { if (LAZY[TAB]) { const w = LAZY[TAB][0].contentWindow, m = w.SUBM || w.CLOUD || w.NOTICE; if (m && m.back()) return; } } catch (e) {}
     try { const pb = PW().document.getElementById('pbox'); if (pb && !pb.hidden) { PW().document.getElementById('pbClose').click(); return; } } catch (e) {}
     if (TAB !== 'cal') setTab('cal'); else A.minimizeApp();
   });

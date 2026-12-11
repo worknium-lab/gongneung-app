@@ -235,14 +235,23 @@
   const denied = () => access === false || (access === null && !!myId() && localStorage.getItem('gn-denied') === myId());
   const DENY_MSG = () => `이 계정(${localStorage.getItem('gn-email') || '-'})은 공릉천교 앱 사용 허용 목록에 없습니다. 관리자에게 계정 등록을 요청하세요. 등록되면 자동으로 동기화됩니다.`;
   /* 권한: hq 본사 직원 · site 현장관리자 · crew 작업팀 (supabase/admin.sql). 권한 칸이 없는 예전 서버면 site 로 봄
-     작업팀은 작업일보(reports + 일보와 같이 저장되는 config/site) · 현장사진(photos, photoimg) · 자기 이름만 저장 (서버 gn_doc_write 와 같게) */
+     작업팀은 작업일보(reports + 일보와 같이 저장되는 config/site) · 현장사진(photos, photoimg) · 공지 댓글(ncmt/<내 ID>_…) · 자기 이름만 저장 (서버 gn_doc_write 와 같게) */
   let role = localStorage.getItem('gn-role') || '';
   const isCrew = () => role === 'crew';
-  const canWriteCol = (col, id) => !isCrew() || ['reports', 'photos', 'photoimg', 'users'].includes(col) || (col === 'config' && id === 'site');
-  const CREW_MSG = '작업팀 계정은 작업일보 · 현장사진만 저장할 수 있습니다. 다른 기능이 필요하면 본사에 권한 변경을 요청하세요.';
+  /* 작업팀 공지 댓글: 서버 규칙(supabase/notice.sql)이 바뀌기 전이면 서버가 거절하고, 거절된 한 건 때문에 작업일보까지 못 올라가므로
+     서버가 허용한다고 확인된 뒤에만 쓰게 함 */
+  let cmtOk = localStorage.getItem('gn-cmt') === '1';
+  const canComment = () => !!myId() && (!isCrew() || cmtOk);
+  const canWriteCol = (col, id) => !isCrew() || (col === 'ncmt' && cmtOk && String(id).startsWith(myId() + '_')) || ['reports', 'photos', 'photoimg', 'users'].includes(col) || (col === 'config' && id === 'site');
+  const CREW_MSG = '작업팀 계정은 작업일보 · 현장사진 · 공지 댓글만 저장할 수 있습니다. 다른 기능이 필요하면 본사에 권한 변경을 요청하세요.';
   async function checkRole() {
     const { data, error } = await sb.rpc('gn_my_role');
     const r = error ? 'site' : (data || '');
+    if (r === 'crew') {
+      const c = await sb.rpc('gn_doc_write', { p_col: 'ncmt', p_id: myId() + '_0' });
+      const ok = !c.error && c.data === true;
+      if (ok !== cmtOk) { cmtOk = ok; localStorage.setItem('gn-cmt', ok ? '1' : '0'); if (r === role) AUTHL.forEach(f => f(session)); }
+    }
     if (r !== role) { role = r; localStorage.setItem('gn-role', r); AUTHL.forEach(f => f(session)); }
   }
   const isRls = e => !!e && (e.code === '42501' || String(e.statusCode) === '403' || /row-level security/i.test(e.message || ''));
@@ -330,6 +339,7 @@
     try {
       const refs = new Set();
       colMap('photos').forEach(p => { if (p && p.img) refs.add(p.img); if (p && p.th) refs.add(p.th); });
+      colMap('notice').forEach(n => ((n && n.imgs) || []).forEach(p => { if (p.img) refs.add(p.img); if (p.th) refs.add(p.th); }));
       colMap('dwg').forEach(d => { if (d && d.img) refs.add(d.img); if (d && d.th) refs.add(d.th); });
       ['subm', 'gisung', 'jungong'].forEach(c => colMap(c).forEach(d => { ((d && d.files) || []).forEach(f => f && f.id && refs.add(f.id)); }));
       const have = await serverFiles(BUCKET);
@@ -458,6 +468,7 @@
     checkFiles: () => { healing = true; kick(true); },
     status,
     role: () => role,
+    canComment,
     /* 사용자 관리 (본사 직원만 — 서버 함수가 다시 확인함). 인터넷 필요 */
     admin: {
       async call(fn, args) {
