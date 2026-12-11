@@ -26,6 +26,14 @@ MEMBERS = {'test@site.kr': {'name': '대표', 'role': 'hq', 'cloud': 'write', 'h
 MEMBER = ['on']  # 사용 허용 목록 시험: 'on' 등록됨 · 'off' 목록에 없음(기록 0건 · 저장 거절) · 'none' 허용 목록이 없는 예전 서버.  바꾸기: POST /__member {"mode": "off"}
 
 
+CMT = [True]   # supabase/notice.sql 을 실행한 서버인지
+
+
+def crew_write(col, id):   # 작업팀이 쓸 수 있는 기록 (supabase/admin.sql 의 gn_doc_write)
+    return (col in ('reports', 'photos', 'photoimg') or (col, id) == ('config', 'site') or (col, id) == ('users', USER['id'])
+            or (CMT[0] and col == 'ncmt' and id.startswith(USER['id'] + '_')))
+
+
 def add_item(parent, name, folder, size=0, mime='', id=None, owner=ADMIN):
     i = id or str(uuid.uuid4())
     ITEMS[i] = {'id': i, 'owner': owner, 'parent_id': parent, 'name': name, 'is_folder': folder, 'size': size, 'mime': mime,
@@ -210,13 +218,17 @@ class H(SimpleHTTPRequestHandler):
                 return self.js(None)
             if fn == 'remove':
                 MEMBERS.pop(e, None); return self.js(None)
+        if u.path == '/rest/v1/rpc/gn_doc_write':
+            b = json.loads(self.body()); return self.js(ROLE[0] != 'crew' or crew_write(b['p_col'], b['p_id']))
+        if u.path == '/__cmt':   # 작업팀 댓글 허용(notice.sql 실행 전 · 후) 시험: {"on": false}
+            CMT[0] = json.loads(self.body())['on']; return self.js({'ok': 1})
         if u.path == '/__role':
             ROLE[0] = json.loads(self.body())['role']; return self.js({'ok': 1})
         if u.path == '/__member':
             MEMBER[0] = json.loads(self.body())['mode']; return self.js({'ok': 1})
         if u.path == '/rest/v1/docs':
             rows = json.loads(self.body())
-            crew_bad = ROLE[0] == 'crew' and any(r['col'] not in ('reports', 'photos', 'photoimg', 'users') and (r['col'], r['id']) != ('config', 'site') for r in rows)
+            crew_bad = ROLE[0] == 'crew' and not all(crew_write(r['col'], r['id']) for r in rows)
             if MEMBER[0] == 'off' or crew_bad:
                 return self.js({'code': '42501', 'message': 'new row violates row-level security policy for table "docs"'}, 403)
             with LOCK:

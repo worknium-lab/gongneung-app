@@ -5,8 +5,8 @@
 -- 권한 3가지 (gn_members.role)
 --   hq   본사 직원  : 모든 기능 + 앱의 「사용자 관리」(계정 만들기 · 권한 부여)
 --   site 현장관리자 : 모든 기능 (계정 부여만 빼고)
---   crew 작업팀     : 작업일보 · TBM 쓰기 · 현장사진 보기(기존 사진 전부) · 올리기 · 도면 보기
---                     (달력 · 공정률 · 보고서 · 제출서류 · 기성 · 준공 · 클라우드 탭은 앱에서 숨기고,
+--   crew 작업팀     : 공지 보기 · 댓글(자기 것만 고치고 지움) · 작업일보 · TBM 쓰기 · 현장사진 보기(기존 사진 전부) · 올리기 · 도면 보기
+--                     (홈 · 공정률 · 보고서 · 제출서류 · 기성 · 준공 · 클라우드 탭은 앱에서 숨기고,
 --                      제출서류 · 기성 · 준공 기록과 files 버킷은 서버에서도 막음. 도면 메모 · 올리기도 서버가 거절)
 --  · worknium@gmail.com 은 본사 직원이 되고, 이미 목록에 있던 사람은 현장관리자로 이어집니다.
 --    (이 파일의 예전 판을 실행했던 서버면 admin → 본사 직원, edit → 현장관리자, view → 작업팀 으로 바뀝니다)
@@ -50,13 +50,14 @@ language sql stable security definer set search_path = public as $$
     else false end
 $$;
 -- 기록 쓰기: 본사 · 현장관리자는 모두, 작업팀은 작업일보(reports + 일보 저장 때 같이 저장되는 현장 정보 config/site)
---           · 현장사진(photos, photoimg)만. 누구든 자기 표시 이름(users/<내 ID>)은 저장 가능
+--           · 현장사진(photos, photoimg) · 자기 공지 댓글(ncmt/<내 ID>_…)만. 누구든 자기 표시 이름(users/<내 ID>)은 저장 가능
 create or replace function public.gn_doc_write(p_col text, p_id text) returns boolean
 language sql stable security definer set search_path = public as $$
   select case public.gn_my_role()
     when 'hq' then true when 'site' then true
     when 'crew' then p_col in ('reports', 'photos', 'photoimg') or (p_col = 'config' and p_id = 'site')
                      or (p_col = 'users' and p_id = auth.uid()::text)
+                     or (p_col = 'ncmt' and starts_with(p_id, auth.uid()::text || '_'))
     else false end
 $$;
 revoke all on function public.gn_my_role(), public.gn_can_write(), public.gn_is_admin(),

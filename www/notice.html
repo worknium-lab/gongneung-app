@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>공릉천교 공지사항</title>
+<link rel="stylesheet" href="css/fonts.css">
+<script>
+window.EMBED = window.parent !== window;
+if (window.EMBED && window.parent.claude) window.claude = window.parent.claude;
+</script>
+<style>
+/* 공지사항 모듈: 피드 · 공지 상세(댓글) · 공지 쓰기. 밝은 현장 테마 고정 */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --sunk:#e8ecee; --line:#d3d9dd; --fg:#162027; --muted:#5b6871;
+  --accent:#1d5d86; --accent-soft:#d9e7f0; --done-soft:#dcefe3; --done-ink:#23603c; --work-soft:#f8e8d4; --work-ink:#8a4a0c; --warn:#b3261e;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;flex:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.note{font-size:12px;color:var(--muted);margin:0}
+.btn{appearance:none;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;font-weight:600;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.ic{appearance:none;flex:none;width:44px;height:44px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center}
+
+/* ---------- 화면 3개 ---------- */
+.view{position:absolute;inset:0;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:640px;margin:0 auto;padding:12px 12px 28px;display:flex;flex-direction:column;gap:10px}
+.bar{flex:none;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar .in{max-width:640px;margin:0 auto;height:56px;display:flex;align-items:center;gap:4px;padding:0 12px 0 4px}
+.bar h1{margin:0;flex:1;font-size:16px}
+.bar .btn{height:44px;padding:0 18px}
+.white{background:var(--surface)}
+
+/* ---------- 글쓴이 ---------- */
+.av{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;background:var(--sunk);color:var(--muted)}
+.av.s{width:32px;height:32px;font-size:13px}
+.hq.av,.hq.rl{background:var(--accent);color:#fff} .site.av,.site.rl{background:var(--done-soft);color:var(--done-ink)} .crew.av,.crew.rl{background:var(--work-soft);color:var(--work-ink)}
+.rl{font-size:11px;font-weight:600;line-height:1.5;padding:1px 7px;border-radius:9px;white-space:nowrap;flex:none}
+.who{display:flex;align-items:center;gap:10px}
+.who .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.who .n{display:flex;align-items:center;gap:6px;min-width:0}
+.who .n b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .d{font-size:12px;color:var(--muted)}
+.who .ic{margin:-4px -8px -4px 0;color:var(--muted)}
+
+/* ---------- 피드 ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.compose{appearance:none;width:100%;min-height:56px;padding:0 12px;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;text-align:left}
+.compose span.x{flex:1} .compose svg{color:var(--accent)}
+.post{padding:12px;display:flex;flex-direction:column;gap:10px}
+.txt{appearance:none;border:0;background:none;padding:0;margin:0;width:100%;text-align:left;font-size:15px;line-height:1.55;white-space:pre-wrap}
+.post .txt{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.cm{appearance:none;border:0;width:100%;text-align:left;display:flex;flex-direction:column;gap:4px;background:var(--bg);border-radius:8px;padding:9px 12px 10px;min-height:44px}
+.cm .h{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent)}
+.cm .l{display:block;width:100%;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .l b{font-weight:600;margin-right:6px}
+.first{appearance:none;border:0;background:none;padding:0;min-height:44px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--accent)}
+.empty{color:var(--muted);font-size:14px;padding:36px 16px;text-align:center;border:1px dashed var(--line);border-radius:10px;background:var(--surface)}
+
+/* ---------- 사진 ---------- */
+.pics{display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:8px;overflow:hidden}
+.pics.n1{grid-template-columns:minmax(0,1fr)}
+.pics button{appearance:none;border:0;padding:0;position:relative;aspect-ratio:1.1;background:#dbe3e8;overflow:hidden}
+.pics.n1 button{aspect-ratio:1.6} .pics.n3 button:first-child{grid-column:1/-1;aspect-ratio:2}
+.pics img,.th img{width:100%;height:100%;object-fit:cover;display:block}
+img:not([src]){visibility:hidden}
+.pics .more{position:absolute;inset:0;background:rgba(10,16,20,.55);color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+/* ---------- 상세 · 댓글 ---------- */
+#detail .wrap{padding:14px 16px 24px;gap:12px}
+#detail .txt{font-size:16px;line-height:1.6;user-select:text;-webkit-user-select:text;cursor:auto}
+#detail h2{margin:4px 0 8px;font-size:14px}
+.c{display:flex;gap:10px;padding:11px 0;border-top:1px solid #e8ecee}
+.c .b{flex:1;min-width:0}
+.c .n{display:flex;align-items:center;gap:6px;min-height:24px}
+.c .n b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c .n span.d{font-size:12px;color:var(--muted);white-space:nowrap}
+.c .del{appearance:none;border:0;background:none;margin:-8px -8px -8px auto;min-width:44px;min-height:40px;padding:0 8px;font-size:12px;color:var(--muted)}
+.c p{margin:3px 0 0;font-size:14px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+#cForm{flex:none;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#cForm .in{max-width:640px;margin:0 auto;padding:10px 12px;display:flex;align-items:flex-end;gap:8px}
+#cText{flex:1;min-width:0;height:44px;max-height:120px;border:1px solid var(--line);border-radius:22px;background:var(--bg);padding:10px 16px;font-size:15px;line-height:22px;resize:none}
+#cForm .btn{height:44px;border-radius:22px;padding:0 16px}
+#cOff{max-width:640px;margin:0 auto;padding:14px 16px}
+
+/* ---------- 쓰기 ---------- */
+#write .body{flex:1;min-height:0;width:100%;max-width:640px;margin:0 auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+#wText{flex:1;min-height:80px;width:100%;border:0;padding:0;resize:none;background:none;font-size:16px;line-height:1.6;outline:none}
+#wPics{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.th{position:relative;flex:none;width:104px;height:104px;border-radius:8px;overflow:hidden;background:#dbe3e8}
+.th button{appearance:none;position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;padding:5px;display:flex;align-items:flex-start;justify-content:flex-end}
+.th button span{width:24px;height:24px;border-radius:50%;background:var(--fg);color:#fff;display:flex;align-items:center;justify-content:center}
+.add{display:flex;gap:8px} .add .btn{flex:1;padding:0 8px}
+
+/* ---------- 메뉴 · 사진 크게 보기 · 알림 ---------- */
+#menu{position:fixed;inset:0;z-index:20;background:rgba(10,16,20,.4);display:flex;align-items:flex-end;justify-content:center}
+#menu .in{background:var(--surface);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+#menu .danger{color:var(--warn);border-color:#e5b9b5}
+#pbox{position:fixed;inset:0;z-index:30;background:#0b1013;color:#fff;display:flex;flex-direction:column}
+#pbox .top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 16px;font-size:14px}
+#pbox .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#pbox img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom}
+#pbox .bot{flex:none;display:flex;justify-content:center;gap:24px;padding:6px 6px calc(10px + env(safe-area-inset-bottom,0px))}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:var(--fg);color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;z-index:40;max-width:calc(100% - 32px);width:max-content}
+</style>
+</head>
+<body>
+
+<section class="view" id="feed">
+  <div class="scroll"><div class="wrap">
+    <button class="card compose" id="compose" hidden></button>
+    <div id="posts" style="display:contents"></div>
+  </div></div>
+</section>
+
+<section class="view white" id="detail" hidden>
+  <div class="bar"><div class="in"><button class="ic" id="dBack" aria-label="공지사항으로 돌아가기"><svg viewBox="0 0 24 24" width="24" height="24" style="stroke-width:2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>공지</h1></div></div>
+  <div class="scroll" id="dScroll"><div class="wrap">
+    <div id="dBody" style="display:contents"></div>
+    <section><h2 id="cHead"></h2><div id="cList"></div></section>
+  </div></div>
+  <form id="cForm">
+    <div class="in" id="cIn"><label class="vh" for="cText">댓글</label><textarea id="cText" rows="1" maxlength="1000" placeholder="댓글을 입력하세요"></textarea><button class="btn pri" id="cSend" type="submit" disabled>등록</button></div>
+    <p class="note" id="cOff" hidden>작업팀 댓글은 서버 설정을 한 번 바꾼 뒤부터 쓸 수 있습니다. 본사에 알려 주세요.</p>
+  </form>
+</section>
+
+<section class="view white" id="write" hidden>
+  <div class="bar"><div class="in"><button class="ic" id="wBack" aria-label="쓰기 취소"><svg viewBox="0 0 24 24" width="24" height="24" style="stroke-width:2"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h1 id="wTtl">공지 쓰기</h1><button class="btn pri" id="wSave" disabled>올리기</button></div></div>
+  <div class="body">
+    <div class="who" id="wWho"></div>
+    <label class="vh" for="wText">공지 내용</label>
+    <textarea id="wText" maxlength="5000" placeholder="현장에 알릴 내용을 적어 주세요"></textarea>
+    <div id="wPicBox" hidden><p class="note" id="wCnt" style="font-size:13px;font-weight:600;margin-bottom:8px"></p><div id="wPics"></div></div>
+    <div class="add">
+      <button class="btn" id="wCam" type="button"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>사진 찍기</button>
+      <button class="btn" id="wAlb" type="button"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 5M15 9h.01"/></svg>앨범에서 고르기</button>
+    </div>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fAlb" accept="image/*" multiple hidden>
+  </div>
+</section>
+
+<div id="menu" hidden><div class="in" role="dialog" aria-modal="true" aria-label="공지 메뉴">
+  <button class="btn" id="mEdit">고치기</button><button class="btn danger" id="mDel">지우기</button><button class="btn" id="mClose">닫기</button>
+</div></div>
+<div id="pbox" hidden role="dialog" aria-modal="true" aria-label="사진 크게 보기">
+  <div class="top"><span id="pbCnt"></span><button class="ic" id="pbClose" aria-label="닫기"><svg viewBox="0 0 24 24" width="24" height="24" style="stroke-width:2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="mid"><img id="pbImg" alt="공지 사진"></div>
+  <div class="bot" id="pbNav"><button class="ic" id="pbPrev" aria-label="이전 사진"><svg viewBox="0 0 24 24" width="26" height="26" style="stroke-width:2"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ic" id="pbNext" aria-label="다음 사진"><svg viewBox="0 0 24 24" width="26" height="26" style="stroke-width:2"><path d="M9 5l7 7-7 7"/></svg></button></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(async () => {
+'use strict';
+const S = window.parent.STORE;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const p2 = n => String(n).padStart(2, '0');
+let tt; const toast = m => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3200); };
+const ROLE_NAME = { hq: '본사 직원', site: '현장관리자', crew: '작업팀' };
+const MAX_PICS = 10;
+const CHAT = '<svg viewBox="0 0 24 24" width="15" height="15" style="stroke-width:2" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>';
+
+/* ---------------- 기록 ----------------
+   notice/<id>                  {text, imgs:[{img, th, w, h}], by, byName, byRole, at, edit}
+   ncmt/<글쓴이 ID>_<임의>      {n: 공지 id, text, by, byName, byRole, at}
+   댓글은 한 건이 한 문서: 여러 사람이 동시에 달아도 서로 덮지 않음. 문서 이름 앞의 글쓴이 ID 로 서버가 「작업팀은 자기 댓글만」을 확인함 */
+let NOTICES = [], CMTS = new Map();
+let ME = await S.user.id();
+let VIEW = 'feed', CUR = null, EDIT = null, PICS = [], feedTop = 0, busy = false;
+const role = () => S.role() || 'site';
+const canPost = () => role() !== 'crew';
+const canManage = n => canPost() && (n.by === ME || role() === 'hq');
+const canDelCmt = c => c.by === ME || role() === 'hq';
+const myName = () => S.myName() || '이름 없음';
+const stamp = () => ({ by: ME, byName: myName(), byRole: role() });
+const cmtsOf = id => CMTS.get(id) || [];
+function when(ms, full) {
+  const d = new Date(ms), now = new Date(), hm = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  if (!full && d.toDateString() === now.toDateString()) return '오늘 ' + hm;
+  const y = full || d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '.' : '';
+  return `${y}${p2(d.getMonth() + 1)}.${p2(d.getDate())} (${'일월화수목금토'[d.getDay()]}) ${hm}`;
+}
+const rcls = r => ROLE_NAME[r] ? r : '';
+const av = (x, s) => `<span class="av ${s || ''} ${rcls(x.byRole)}" aria-hidden="true">${esc([...(x.byName || '?')][0])}</span>`;
+const rl = x => ROLE_NAME[x.byRole] ? `<span class="rl ${x.byRole}">${ROLE_NAME[x.byRole]}</span>` : '';
+const MENU = '<button class="ic" data-menu aria-label="공지 메뉴"><svg viewBox="0 0 24 24" width="20" height="20" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>';
+const who = (n, full) => `<div class="who">${av(n)}<div class="t"><div class="n"><b>${esc(n.byName)}</b>${rl(n)}</div><span class="d">${when(n.at, full)}${n.edit ? ' · 고침' : ''}</span></div>${canManage(n) ? MENU : ''}</div>`;
+
+/* ---------------- 사진 ---------------- */
+/* 다른 기기가 아직 올리는 중이면 주소가 비어 있음 → 15초마다 다시 받아 봄 */
+async function fillPics(root) {
+  for (const im of root.querySelectorAll('img[data-a]:not([src])')) {
+    S.assets.url(im.dataset.a).then(u => { if (u) im.src = u; }).catch(() => {});
+  }
+}
+setInterval(() => { if (!document.hidden) fillPics(document); }, 15000);
+function pics(n, all) {
+  const l = n.imgs || []; if (!l.length) return '';
+  const show = all ? l : l.slice(0, 4), more = l.length - show.length;
+  const cls = l.length === 1 ? 'n1' : l.length === 3 ? 'n3' : '';
+  return `<div class="pics ${cls}">${show.map((p, i) => `<button data-pic="${i}" aria-label="사진 ${i + 1} 크게 보기"><img data-a="${esc(l.length === 1 ? p.img : p.th || p.img)}" alt="">${more && i === show.length - 1 ? `<span class="more">+${more}</span>` : ''}</button>`).join('')}</div>`;
+}
+let PB = [], PI = 0;
+function pbShow() {
+  const p = PB[PI], im = $('pbImg'); im.removeAttribute('src'); im.dataset.a = p.img;
+  $('pbCnt').textContent = `${PI + 1} / ${PB.length}`; $('pbNav').hidden = PB.length < 2;
+  S.assets.url(p.img).then(u => { if (im.dataset.a !== p.img) return; if (u) im.src = u; else toast('사진을 아직 받지 못했습니다. 잠시 뒤 다시 열어 주세요'); });
+}
+function pbOpen(n, i) { PB = n.imgs; PI = i; $('pbox').hidden = false; pbShow(); }
+$('pbClose').onclick = () => { $('pbox').hidden = true; };
+$('pbPrev').onclick = () => { PI = (PI + PB.length - 1) % PB.length; pbShow(); };
+$('pbNext').onclick = () => { PI = (PI + 1) % PB.length; pbShow(); };
+
+/* ---------------- 화면 바꾸기 ---------------- */
+function view(v) {
+  if (VIEW === 'feed' && v !== 'feed') feedTop = document.querySelector('#feed .scroll').scrollTop;
+  VIEW = v;
+  ['feed', 'detail', 'write'].forEach(k => { $(k).hidden = k !== v; });
+  try { window.parent.DWG_FULL(v !== 'feed'); } catch (e) {}    // 상세 · 쓰기에서는 앱 머리말과 아래 탭을 숨김
+  if (v === 'feed') document.querySelector('#feed .scroll').scrollTop = feedTop;
+}
+
+/* ---------------- 피드 ---------------- */
+let feedHtml = '';
+function renderFeed() {
+  const me = stamp();
+  $('compose').hidden = !canPost();
+  $('compose').innerHTML = `${av(me, 's')}<span class="x">현장에 알릴 내용을 적어 주세요</span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 5M15 9h.01"/></svg>`;
+  const h = NOTICES.map(n => {
+    const c = cmtsOf(n.id);
+    const cm = c.length ? `<button class="cm" data-open><span class="h">${CHAT}댓글 ${c.length}개</span>${c.slice(-2).map(x => `<span class="l"><b>${esc(x.byName)}</b>${esc(x.text.replace(/\s+/g, ' '))}</span>`).join('')}</button>`
+      : `<button class="first" data-open="write">${CHAT}첫 댓글 남기기</button>`;
+    return `<article class="card post" data-id="${esc(n.id)}">${who(n)}${n.text ? `<button class="txt" data-open>${esc(n.text)}</button>` : ''}${pics(n)}${cm}</article>`;
+  }).join('') || `<div class="empty">아직 올린 공지가 없습니다.${canPost() ? '<br>위 칸을 눌러 첫 공지를 올려 보세요.' : ''}</div>`;
+  if (h === feedHtml) return;             // 바뀐 게 없으면 그대로 (사진 깜빡임 방지)
+  feedHtml = h; $('posts').innerHTML = h; fillPics($('posts'));
+}
+$('compose').onclick = () => openWrite(null);
+$('posts').addEventListener('click', e => {
+  const a = e.target.closest('[data-id]'); if (!a) return;
+  const n = NOTICES.find(x => x.id === a.dataset.id); if (!n) return;
+  const p = e.target.closest('[data-pic]'), o = e.target.closest('[data-open]');
+  if (e.target.closest('[data-menu]')) return openMenu(n);
+  if (p) return pbOpen(n, +p.dataset.pic);
+  if (o) { openDetail(n.id); if (o.dataset.open === 'write' && !$('cIn').hidden) $('cText').focus(); }
+});
+
+/* ---------------- 상세 · 댓글 ---------------- */
+let bodyHtml = '';
+function openDetail(id) { if (CUR !== id) { $('cText').value = ''; cSize(); } CUR = id; bodyHtml = ''; $('dScroll').scrollTop = 0; view('detail'); renderDetail(); }
+function renderDetail() {
+  const n = NOTICES.find(x => x.id === CUR);
+  if (!n) { CUR = null; $('pbox').hidden = true; view('feed'); toast('지워진 공지입니다'); return; }
+  const h = who(n, true) + (n.text ? `<p class="txt">${esc(n.text)}</p>` : '') + pics(n, true);
+  if (h !== bodyHtml) { bodyHtml = h; $('dBody').innerHTML = h; fillPics($('dBody')); }
+  const c = cmtsOf(n.id);
+  $('cHead').textContent = c.length ? `댓글 ${c.length}개` : '아직 댓글이 없습니다';
+  $('cList').innerHTML = c.map(x => `<div class="c">${av(x, 's')}<div class="b"><div class="n"><b>${esc(x.byName)}</b>${rl(x)}<span class="d">${when(x.at)}</span>${canDelCmt(x) ? `<button class="del" data-del="${esc(x.id)}" aria-label="댓글 삭제">삭제</button>` : ''}</div><p>${esc(x.text)}</p></div></div>`).join('');
+  const ok = S.canComment(); $('cIn').hidden = !ok; $('cOff').hidden = ok;
+}
+$('dBack').onclick = () => { view('feed'); CUR = null; };
+$('dBody').addEventListener('click', e => {
+  const n = NOTICES.find(x => x.id === CUR), p = e.target.closest('[data-pic]'); if (!n) return;
+  if (e.target.closest('[data-menu]')) openMenu(n); else if (p) pbOpen(n, +p.dataset.pic);
+});
+function cSize() { const t = $('cText'); t.style.height = '44px'; if (t.scrollHeight > 46) t.style.height = Math.min(120, t.scrollHeight + 2) + 'px'; $('cSend').disabled = !t.value.trim(); }
+$('cText').addEventListener('input', cSize);
+$('cForm').addEventListener('submit', async e => {
+  e.preventDefault(); const text = $('cText').value.trim(); if (!text || !CUR) return;
+  $('cSend').disabled = true;
+  try {
+    const id = ME + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await S.db.doc('ncmt/' + id).set({ n: CUR, text, ...stamp(), at: Date.now() });
+    $('cText').value = ''; cSize();
+    setTimeout(() => { $('dScroll').scrollTop = $('dScroll').scrollHeight; }, 60);
+  } catch (err) { toast(err.message); cSize(); }
+});
+$('cList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b || !confirm('이 댓글을 지울까요?')) return;
+  try { await S.db.doc('ncmt/' + b.dataset.del).delete(); toast('댓글을 지웠습니다'); } catch (err) { toast(err.message); }
+});
+
+/* ---------------- 공지 메뉴 ---------------- */
+let MN = null;
+function openMenu(n) { MN = n; $('menu').hidden = false; }
+$('mClose').onclick = () => { $('menu').hidden = true; };
+$('menu').addEventListener('click', e => { if (e.target.id === 'menu') $('menu').hidden = true; });
+$('mEdit').onclick = () => { $('menu').hidden = true; openWrite(MN); };
+$('mDel').onclick = async () => {
+  $('menu').hidden = true; const n = MN, c = cmtsOf(n.id);
+  if (!confirm(`이 공지를 지울까요?${c.length ? `\n댓글 ${c.length}개도 함께 지워집니다.` : ''}\n되돌릴 수 없습니다.`)) return;
+  try {
+    CUR = null; if (VIEW === 'detail') view('feed');
+    await S.db.doc('notice/' + n.id).delete();
+    /* 남의 댓글까지 지울 수 있는 건 본사 · 현장관리자뿐이고, 공지를 지울 수 있는 사람도 같음 */
+    for (const x of c) await S.db.doc('ncmt/' + x.id).delete();
+    for (const p of n.imgs || []) { await S.assets.delete(p.img); if (p.th) await S.assets.delete(p.th); }
+    toast('공지를 지웠습니다');
+  } catch (err) { toast(err.message); }
+};
+
+/* ---------------- 쓰기 · 고치기 ---------------- */
+/* PICS: {img, th, w, h} 이미 올라간 사진 | {big, sm, w, h, url} 새로 고른 사진 (올리기를 눌러야 저장) */
+function dropPics() { PICS.forEach(p => p.url && URL.revokeObjectURL(p.url)); PICS = []; }
+function openWrite(n) {
+  EDIT = n; dropPics(); PICS = n ? (n.imgs || []).map(p => ({ ...p })) : [];
+  $('wText').value = n ? n.text : '';
+  $('wTtl').textContent = n ? '공지 고치기' : '공지 쓰기'; $('wSave').textContent = n ? '저장' : '올리기';
+  const me = n || stamp(); $('wWho').innerHTML = `${av(me)}<b style="font-size:14px">${esc(me.byName)}</b>${rl(me)}`;
+  view('write'); renderPics(); if (!n) $('wText').focus();
+}
+function wState() { $('wSave').disabled = busy || (!$('wText').value.trim() && !PICS.length); $('wCam').disabled = $('wAlb').disabled = busy || PICS.length >= MAX_PICS; }
+let left = 0;   // 줄이는 중인 사진 수
+function wCnt() { $('wPicBox').hidden = !PICS.length && !left; $('wCnt').textContent = `사진 ${PICS.length}장${left ? ` · ${left}장 준비 중…` : ''}`; }
+function renderPics() {
+  wCnt();
+  $('wPics').innerHTML = PICS.map((p, i) => `<div class="th"><img ${p.url ? `src="${p.url}"` : `data-a="${esc(p.th || p.img)}"`} alt="사진 ${i + 1}"><button data-x="${i}" aria-label="사진 ${i + 1} 빼기"><span><svg viewBox="0 0 24 24" width="16" height="16" style="stroke-width:2.4"><path d="M7 7l10 10M17 7L7 17"/></svg></span></button></div>`).join('');
+  fillPics($('wPics')); wState();
+}
+$('wText').addEventListener('input', wState);
+$('wPics').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b || busy) return; const [p] = PICS.splice(+b.dataset.x, 1); if (p.url) URL.revokeObjectURL(p.url); renderPics(); });
+$('wCam').onclick = () => $('fCam').click(); $('wAlb').onclick = () => $('fAlb').click();
+function loadImg(f) { return new Promise((res, rej) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('decode')); }; i.src = u; }); }
+function toJpeg(src, max, q) {
+  const w0 = src.naturalWidth || src.width, h0 = src.naturalHeight || src.height, k = Math.min(1, max / Math.max(w0, h0));
+  const w = Math.round(w0 * k), h = Math.round(h0 * k), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+  return new Promise((res, rej) => c.toBlob(b => b ? res({ b, w, h }) : rej(new Error('decode')), 'image/jpeg', q));
+}
+async function pick(e) {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const room = MAX_PICS - PICS.length; let bad = 0;
+  if (fs.length > room) toast(`사진은 공지 하나에 ${MAX_PICS}장까지 올릴 수 있습니다`);
+  busy = true; wState();
+  const to = PICS; left = Math.min(room, fs.length); wCnt();
+  for (const f of fs.slice(0, room)) {
+    try {
+      let src; try { src = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (x) { src = await loadImg(f); }
+      const big = await toJpeg(src, 2048, 0.82), sm = await toJpeg(src, 640, 0.75); if (src.close) src.close();
+      if (to === PICS) { PICS.push({ big: big.b, sm: sm.b, w: big.w, h: big.h, url: URL.createObjectURL(sm.b) }); renderPics(); }
+    } catch (x) { bad++; }
+    left--; wCnt();
+  }
+  busy = false; wState(); if (bad) toast(`사진 ${bad}장은 열 수 없는 형식이라 뺐습니다`);
+}
+$('fCam').addEventListener('change', pick); $('fAlb').addEventListener('change', pick);
+const dirty = () => EDIT ? $('wText').value.trim() !== EDIT.text || PICS.some(p => p.url) || PICS.length !== (EDIT.imgs || []).length : !!($('wText').value.trim() || PICS.length);
+function closeWrite() {
+  if (busy) return;
+  if (dirty() && !confirm('쓰던 내용을 버리고 나갈까요?')) return;
+  const back = EDIT && CUR; EDIT = null; dropPics();
+  if (back) { view('detail'); renderDetail(); } else view('feed');
+}
+$('wBack').onclick = closeWrite;
+$('wSave').onclick = async () => {
+  const text = $('wText').value.trim(); if (busy || (!text && !PICS.length)) return;
+  busy = true; wState();
+  const was = EDIT;
+  try {
+    const imgs = [];
+    for (const p of PICS) {
+      if (p.big) { const a = await S.assets.upload(p.big, { type: 'image/jpeg' }), t = await S.assets.upload(p.sm, { type: 'image/jpeg' }); p.img = a.id; p.th = t.id; delete p.big; delete p.sm; }
+      imgs.push({ img: p.img, th: p.th || '', w: p.w || 0, h: p.h || 0 });
+    }
+    if (was) {
+      const { id, ...old } = was;
+      await S.db.doc('notice/' + id).set({ ...old, text, imgs, edit: Date.now() });
+      const keep = new Set(imgs.map(p => p.img));
+      for (const p of was.imgs || []) if (!keep.has(p.img)) { await S.assets.delete(p.img); if (p.th) await S.assets.delete(p.th); }
+    } else await S.db.collection('notice').add({ text, imgs, ...stamp(), at: Date.now() });
+    busy = false; EDIT = null; dropPics();
+    if (was && CUR) { view('detail'); } else { feedTop = 0; view('feed'); }
+    toast(navigator.onLine ? (was ? '고친 내용을 저장했습니다' : '공지를 올렸습니다') : '기기에 저장했습니다. 인터넷이 연결되면 올라갑니다');
+  } catch (err) { busy = false; wState(); toast('저장하지 못했습니다: ' + err.message); }
+};
+
+/* ---------------- 앱 틀과 연결 ---------------- */
+window.NOTICE = {
+  open(id) { if (VIEW !== 'write' && NOTICES.some(n => n.id === id)) openDetail(id); },
+  back() {      // 안드로이드 뒤로 가기: 처리했으면 true
+    if (!$('pbox').hidden) { $('pbox').hidden = true; return true; }
+    if (!$('menu').hidden) { $('menu').hidden = true; return true; }
+    if (VIEW === 'write') { closeWrite(); return true; }
+    if (VIEW === 'detail') { $('dBack').click(); return true; }
+    return false;
+  },
+};
+const render = () => { renderFeed(); if (VIEW === 'detail') renderDetail(); };
+S.db.collection('ncmt').onSnapshot(s => {
+  CMTS = new Map();
+  s.docs.forEach(d => { const c = d.data(); if (!c || !c.n) return; if (!CMTS.has(c.n)) CMTS.set(c.n, []); CMTS.get(c.n).push({ ...c, id: d.id, text: String(c.text || '') }); });
+  CMTS.forEach(l => l.sort((a, b) => a.at - b.at)); render();
+});
+S.db.collection('notice').onSnapshot(s => {
+  NOTICES = s.docs.map(d => ({ ...d.data(), id: d.id })).map(n => ({ ...n, text: String(n.text || '') })).sort((a, b) => b.at - a.at); render();
+  const want = window.parent.NOTICE_WANT; if (want) { window.parent.NOTICE_WANT = null; window.NOTICE.open(want); }
+});
+S.db.collection('users').onSnapshot(render);
+S.onAuth(async () => { ME = await S.user.id(); render(); });
+})();
+</script>
+</body>
+</html>
