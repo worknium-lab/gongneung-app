@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/fileview.css">
 <style>
-/* 클라우드 모듈: 현장 폴더를 앱에서 보기 · 올리기 · 새 폴더. 지우기 · 이름 바꾸기는 없음. 인터넷이 있어야 함 */
+/* 클라우드 모듈: 현장 폴더를 앱에서 보기 · 올리기 · 새 폴더 · 이름 바꾸기 · 지우기(본사 직원, 되돌릴 수 있음). 인터넷이 있어야 함 */
 :root{
   --bg:#f3f5f6; --surface:#ffffff; --sunk:#e8ecee; --line:#d3d9dd; --line2:#e8ecee; --fg:#162027; --muted:#5b6871; --ink2:#3f4b54;
   --accent:#1d5d86; --accent-soft:#d9e7f0; --warn:#b3261e;
@@ -70,6 +70,12 @@ body.viewing #viewPane{display:flex;flex:1;min-width:0}
 .tbl{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
 .row{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 4px 8px 12px;border:0;border-top:1px solid var(--line2);background:none;text-align:left;width:100%;appearance:none}
 .row:first-child{border-top:0}
+.rw{display:flex;align-items:center;border-top:1px solid var(--line2)} .rw:first-child{border-top:0} .rw .row{flex:1;min-width:0;border-top:0}
+.rw .more{color:var(--muted);margin-right:4px}
+.btn.danger{color:#a1261f;border-color:#e5b9b5}
+.trash{overflow:auto;max-height:55vh;display:flex;flex-direction:column}
+.trash .tr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line2)} .trash .tr:first-child{border-top:0}
+.trash .nm{flex:1;min-width:0;display:flex;flex-direction:column} .trash .nm b{font-size:14px;overflow-wrap:anywhere} .trash .nm span{font-size:12px;color:var(--muted)}
 .row .ic{flex:none;width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--f-num);font-size:10.5px;font-weight:600;background:var(--sunk);color:var(--ink2)}
 .row .ic.dir{background:var(--accent-soft);color:var(--accent)}
 .row .ic.dir svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
@@ -108,6 +114,7 @@ body.viewing #viewPane{display:flex;flex:1;min-width:0}
       <div class="crumb">
         <button class="ico" id="upDir" aria-label="위 폴더로" hidden><svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="tt"><span id="cPath"></span><b id="cName">클라우드</b></div>
+        <button class="ico" id="trBtn" aria-label="지운 파일" title="지운 파일" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
         <button class="ico" id="reload" aria-label="새로 고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v5h-5"/></svg></button>
       </div>
       <div class="quota" id="quota" hidden>
@@ -128,7 +135,7 @@ body.viewing #viewPane{display:flex;flex:1;min-width:0}
       </div>
       <div class="tbl" id="rows" hidden></div>
       <div class="empty" id="empty" hidden><span id="emptyT"></span><button class="btn" id="retry" hidden>다시 시도</button></div>
-      <p class="note" id="foot" style="padding:2px 4px" hidden>파일을 누르면 앱 안에서 열립니다 (도면 dwg · PDF · 엑셀 · 한글 · 워드 · PPT · 사진). 클라우드는 인터넷이 연결돼 있을 때만 보입니다. 앱에서는 지우기 · 이름 바꾸기를 할 수 없습니다.</p>
+      <p class="note" id="foot" style="padding:2px 4px" hidden>파일을 누르면 앱 안에서 열립니다 (도면 dwg · PDF · 엑셀 · 한글 · 워드 · PPT · 사진). 클라우드는 인터넷이 연결돼 있을 때만 보입니다. <span id="footMg">지우기 · 이름 바꾸기는 본사 직원만 할 수 있습니다.</span></p>
     </div>
   </section>
 
@@ -152,6 +159,21 @@ body.viewing #viewPane{display:flex;flex:1;min-width:0}
     <label class="fld">폴더 이름<input id="mkName" required maxlength="120"></label>
     <button type="submit" class="btn pri">만들기</button>
   </form>
+</div>
+<div class="ov" id="mgOv" hidden>
+  <form class="sheet" id="mg" aria-label="이름 바꾸기 · 지우기" autocomplete="off">
+    <div class="grab"></div>
+    <div class="hd"><h2 id="mgT">파일</h2><button type="button" class="ico" id="mgClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="fld">이름<input id="mgName" required maxlength="200"></label>
+    <div class="g2"><button type="button" class="btn danger" id="mgDel">지우기</button><button type="submit" class="btn pri" id="mgOk">이름 바꾸기</button></div>
+  </form>
+</div>
+<div class="ov" id="trOv" hidden>
+  <div class="sheet" role="dialog" aria-label="지운 파일">
+    <div class="grab"></div>
+    <div class="hd"><h2>지운 파일</h2><button type="button" class="ico" id="trClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="trash" id="trRows"></div>
+  </div>
 </div>
 <div class="toast" id="toast" hidden></div>
 
@@ -177,6 +199,7 @@ function fail(e) {
   const m = String(e && (e.message || e.error_description) || e);
   if (!navigator.onLine || /failed to fetch|network|load failed/i.test(m)) return '인터넷에 연결되지 않았습니다. 클라우드는 연결돼 있을 때만 볼 수 있습니다.';
   if (e && e.code === '23505') return '같은 이름이 이미 있습니다.';
+  if (/권한이 없습니다/.test(m)) return m;
   if (/용량 한도/.test(m)) return m.replace('넘어요', '넘습니다');
   if (/row-level security|permission|not authorized|unauthorized|403/i.test(m)) return '이 폴더에 올릴 권한이 없습니다.';
   return m;
@@ -248,7 +271,10 @@ function head() {
   const w = !!(c && PATH[0].write);
   $('upBtn').disabled = !w || !!JOB; $('mkBtn').disabled = !w;
   $('q').value = '';
+  $('trBtn').hidden = !canManage(); $('footMg').hidden = canManage();
 }
+/* 이름 바꾸기 · 지우기: 본사 직원이고 올리기 권한이 있을 때만 (서버 cloud_manage_ok 가 다시 확인) */
+const canManage = () => !!(STORE && STORE.role() === 'hq' && cur() && PATH[0].id && PATH[0].write);
 function iconOf(it) {
   if (it.is_folder) return '<span class="ic dir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg></span>';
   const k = kind(it);
@@ -257,10 +283,10 @@ function iconOf(it) {
 }
 function render() {
   const q = $('q').value.trim().toLowerCase();
-  const list = ITEMS.filter(it => !q || String(it.name).toLowerCase().includes(q));
-  $('rows').innerHTML = list.map(it => `<button class="row" data-id="${esc(it.id || '')}" aria-current="${!!(CUR && CUR.id === it.id)}">${iconOf(it)}
+  const mg = canManage(), list = ITEMS.filter(it => !q || String(it.name).toLowerCase().includes(q));
+  $('rows').innerHTML = list.map(it => `<div class="rw"><button class="row" data-id="${esc(it.id || '')}" aria-current="${!!(CUR && CUR.id === it.id)}">${iconOf(it)}
       <span class="nm"><b>${esc(it.name)}</b><span>${it.is_folder ? (it.mine ? '내 파일' : it.write != null ? (it.write ? '공유 폴더 · 올리기 가능' : '공유 폴더 · 보기만') : day(it.updated_at)) : `${fmtSize(it.size || 0)} · ${day(it.updated_at)}`}</span></span>
-      <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${it.is_folder ? 'M9 5l7 7-7 7' : 'M12 4v11M7 10l5 5 5-5M5 20h14'}"/></svg></span></button>`).join('');
+      <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${it.is_folder ? 'M9 5l7 7-7 7' : 'M12 4v11M7 10l5 5 5-5M5 20h14'}"/></svg></span></button>${mg ? `<button class="ico more" data-mg="${esc(it.id)}" aria-label="${esc(it.name)} 이름 바꾸기 · 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="3.500" stroke-linecap="round"/></svg></button>` : ''}</div>`).join('');
   $('rows').hidden = !list.length; $('empty').hidden = !!list.length; $('retry').hidden = true; $('foot').hidden = !list.length;
   if (!list.length) $('emptyT').textContent = ITEMS.length ? '찾는 이름이 이 폴더에 없습니다.'
     : cur() ? (PATH[0].write ? '빈 폴더입니다. 「올리기」로 파일을 넣을 수 있습니다.' : '빈 폴더입니다.')
@@ -268,6 +294,7 @@ function render() {
 }
 $('q').addEventListener('input', render);
 $('rows').addEventListener('click', e => {
+  const m = e.target.closest('[data-mg]'); if (m) return openManage(ITEMS.find(x => x.id === m.dataset.mg));
   const b = e.target.closest('.row'); if (!b) return;
   const it = ITEMS.find(x => (x.id || '') === b.dataset.id); if (!it) return;
   if (it.is_folder) { PATH.push(PATH.length ? { ...it, write: PATH[0].write } : it); load(); } else openFile(it);
@@ -368,6 +395,52 @@ $('mk').onsubmit = async e => {
   if (error) return toast('만들지 못했습니다: ' + fail(error));
   $('mkOv').hidden = true; toast('폴더를 만들었습니다'); load();
 };
+
+/* ---------- 이름 바꾸기 · 지우기 · 되돌리기 ---------- */
+let MG = null;
+function openManage(it) {
+  if (!it) return;
+  MG = it; $('mgT').textContent = it.is_folder ? '폴더' : '파일'; $('mgName').value = it.name; $('mgOv').hidden = false;
+}
+const closeManage = () => { $('mgOv').hidden = true; MG = null; };
+$('mgClose').onclick = closeManage;
+$('mgOv').addEventListener('click', e => { if (e.target.id === 'mgOv') closeManage(); });
+async function manage(fn, args, msg) {
+  $('mgOk').disabled = $('mgDel').disabled = true;
+  try {
+    const { error } = await gw().rpc(fn, args); if (error) throw error;
+    const id = MG && MG.id; closeManage(); toast(msg);
+    if (CUR && CUR.id === id) closeView();
+    load(); loadQuota();
+  } catch (e) { toast(fail(e)); }
+  $('mgOk').disabled = $('mgDel').disabled = false;
+}
+$('mg').onsubmit = e => {
+  e.preventDefault();
+  const it = MG; let name = cleanName($('mgName').value); if (!it || !name) return;
+  if (!it.is_folder && ext(it.name) && ext(name) !== ext(it.name)) name += '.' + it.name.split('.').pop();   // 확장자를 지우면 파일이 안 열리므로 다시 붙임
+  if (name === it.name) return closeManage();
+  manage('cloud_rename', { p_id: it.id, p_name: name }, '이름을 바꿨습니다');
+};
+$('mgDel').onclick = () => {
+  const it = MG; if (!it) return;
+  if (confirm(`「${it.name}」${it.is_folder ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 지울까요?\n모든 사람의 화면에서 사라집니다. 「지운 파일」에서 되돌릴 수 있습니다.`)) manage('cloud_trash', { p_id: it.id }, '지웠습니다');
+};
+async function loadTrash() {
+  $('trRows').textContent = '불러오는 중…';
+  const { data, error } = await gw().rpc('cloud_trash_list');
+  if (error) return $('trRows').textContent = fail(error);
+  $('trRows').innerHTML = (data || []).map(t => `<div class="tr"><div class="nm"><b>${esc(t.name)}</b><span>${t.is_folder ? '폴더 · ' : ''}${fmtSize(t.size || 0)} · 있던 곳 ${esc(t.folder)} · ${day(t.trashed_at)} 지움</span></div><button class="btn" data-re="${esc(t.id)}">되돌리기</button></div>`).join('') || '<p class="note">지운 파일이 없습니다.</p>';
+}
+$('trBtn').onclick = () => { $('trOv').hidden = false; loadTrash(); };
+$('trClose').onclick = () => $('trOv').hidden = true;
+$('trOv').addEventListener('click', e => { if (e.target.id === 'trOv') $('trOv').hidden = true; });
+$('trRows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-re]'); if (!b) return; b.disabled = true;
+  const { data, error } = await gw().rpc('cloud_restore', { p_id: b.dataset.re });
+  if (error) { b.disabled = false; return toast(fail(error)); }
+  toast(`되돌렸습니다: ${data}`); loadTrash(); load();
+});
 
 /* ---------- 올리기: 6MB 이하는 한 번에, 넘으면 6MB 조각으로 (끊겨도 이어서 다시 시도) ---------- */
 let JOB = null;   // {cancel()}

@@ -641,3 +641,52 @@ create policy "공유받은 클라우드 파일 올리기" on storage.objects fo
 -- 실시간 알림
 do $$ begin if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then create publication supabase_realtime; end if; end $$;
 alter publication supabase_realtime add table public.docs;
+
+-- [클라우드 정리] 이름 바꾸기 · 지우기 · 되돌리기: 본사 직원이면서 이 폴더에 올리기 권한이 있는 사람만
+--   지우면 휴지통 표시(trashed_at)만 함 → 파일은 남고 언제든 되돌릴 수 있음. 맨 위 현장 폴더 자체는 못 건드림
+create or replace function groupware.cloud_manage_ok(p_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.gn_is_admin() and exists (select 1 from groupware.cloud_items i
+    where i.id = p_id and i.parent_id is not null and groupware.cloud_granted(i.parent_id, true))
+$$;
+create or replace function groupware.cloud_rename(p_id uuid, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not groupware.cloud_manage_ok(p_id) then raise exception '이 항목을 바꿀 권한이 없습니다' using errcode = '42501'; end if;
+  update groupware.cloud_items set name = btrim(p_name) where id = p_id and trashed_at is null;
+  if not found then raise exception '이미 지운 항목입니다'; end if;
+end $$;
+create or replace function groupware.cloud_trash(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not groupware.cloud_manage_ok(p_id) then raise exception '이 항목을 지울 권한이 없습니다' using errcode = '42501'; end if;
+  update groupware.cloud_items set trashed_at = now() where id = p_id and trashed_at is null;
+end $$;
+-- 되돌리기: 원래 폴더로. 그 사이 같은 이름이 생겼으면 이름 뒤에 (되돌림) 을 붙임. 돌려주는 값 = 되돌린 이름
+create or replace function groupware.cloud_restore(p_id uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v groupware.cloud_items; v_base text; v_ext text; v_name text; n int := 0;
+begin
+  if not groupware.cloud_manage_ok(p_id) then raise exception '이 항목을 되돌릴 권한이 없습니다' using errcode = '42501'; end if;
+  select * into v from groupware.cloud_items where id = p_id and trashed_at is not null for update;
+  if not found then raise exception '이미 되돌린 항목입니다'; end if;
+  v_ext := case when v.is_folder then '' else coalesce(substring(v.name from '\.[^.]+$'), '') end;
+  v_base := left(v.name, length(v.name) - length(v_ext)); v_name := v.name;
+  while exists (select 1 from groupware.cloud_items c where c.owner = v.owner and c.parent_id = v.parent_id and c.trashed_at is null and lower(c.name) = lower(v_name)) loop
+    n := n + 1; v_name := left(v_base, 220) || ' (되돌림' || case when n > 1 then ' ' || n else '' end || ')' || v_ext;
+  end loop;
+  update groupware.cloud_items set trashed_at = null, name = v_name where id = p_id;
+  return v_name;
+end $$;
+create or replace function groupware.cloud_trash_list()
+returns table (id uuid, name text, is_folder boolean, size bigint, trashed_at timestamptz, folder text)
+language sql stable security definer set search_path = '' as $$
+  select i.id, i.name, i.is_folder, case when i.is_folder then groupware.cloud_subtree_size(i.id) else i.size end, i.trashed_at, p.name
+  from groupware.cloud_items i join groupware.cloud_items p on p.id = i.parent_id
+  where i.trashed_at is not null and groupware.cloud_manage_ok(i.id) order by i.trashed_at desc limit 300
+$$;
+revoke all on function groupware.cloud_manage_ok(uuid), groupware.cloud_rename(uuid, text), groupware.cloud_trash(uuid),
+  groupware.cloud_restore(uuid), groupware.cloud_trash_list() from public, anon, authenticated;
+grant execute on function groupware.cloud_rename(uuid, text), groupware.cloud_trash(uuid),
+  groupware.cloud_restore(uuid), groupware.cloud_trash_list() to authenticated;
+notify pgrst, 'reload schema';
