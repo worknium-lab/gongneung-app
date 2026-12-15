@@ -1,6 +1,6 @@
-/* Supabase 연결 정보 — 공개용(publishable) 키만 넣습니다. 비밀(service_role/secret) 키는 절대 넣지 마세요. */
+/* 서버 연결 정보 — 공개용(anon) 키만 넣습니다. 비밀(service_role) 키는 절대 넣지 마세요. */
 window.APP_CONFIG = {
-  supabaseUrl: 'https://api.worknium.co.kr', // 홈 서버 (Cloudflare 터널 공개, 테일스케일 불필요 — 2026-11-18). 예전: https://workniumserver.tail876d9c.ts.net (테일스케일), https://lesmddcswhyioflnxqzg.supabase.co (클라우드)
-  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkzMDg4MTAyLCJleHAiOjE5NTA3NjgxMDJ9.--g4x8wsdhh2j9OKHkPdUtzVJCk05EewsSj3OZExDYA', // 홈 서버 anon(공개용) 키
-  previewUrl: 'https://gw.worknium.co.kr', // 미리보기 변환기 (그룹웨어 홈 서버): dwg → 도면, hwp · doc · ppt → PDF. 클라우드 탭이 씀
+  supabaseUrl: 'https://www.worknium.co.kr/gongneung-api', // 이 앱 전용 서버 (홈 서버 gongneung-supabase, 2026-12-15 공용 서버에서 분리)
+  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6ImdvbmduZXVuZyIsImlhdCI6MTc5NzMxODkxOCwiZXhwIjoyMTEyNjc4OTE4fQ.X5dGTQv9X2eNhFo8GsbH_DeRzvQapjkTg_ezhgGd7uA', // 전용 서버 anon(공개용) 키
+  previewUrl: 'https://www.worknium.co.kr/gongneung-api', // 미리보기 변환기: dwg → 도면, hwp · doc · ppt → PDF. 클라우드 탭이 씀
 };
