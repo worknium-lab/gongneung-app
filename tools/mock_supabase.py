@@ -26,10 +26,10 @@ MEMBERS = {'test@site.kr': {'name': '대표', 'role': 'hq', 'cloud': 'write', 'h
 MEMBER = ['on']  # 사용 허용 목록 시험: 'on' 등록됨 · 'off' 목록에 없음(기록 0건 · 저장 거절) · 'none' 허용 목록이 없는 예전 서버.  바꾸기: POST /__member {"mode": "off"}
 
 
-CMT = [True]   # supabase/notice.sql 을 실행한 서버인지
+CMT = [True]   # 작업팀 댓글을 허용하는 서버인지
 
 
-def crew_write(col, id):   # 작업팀이 쓸 수 있는 기록 (supabase/admin.sql 의 gn_doc_write)
+def crew_write(col, id):   # 작업팀이 쓸 수 있는 기록 (server/schema.sql 의 gn_doc_write)
     return (col in ('reports', 'photos', 'photoimg') or (col, id) == ('config', 'site') or (col, id) == ('users', USER['id'])
             or (CMT[0] and col == 'ncmt' and id.startswith(USER['id'] + '_')))
 
@@ -198,7 +198,7 @@ class H(SimpleHTTPRequestHandler):
             return self.js(MEMBER[0] == 'on')
         if u.path == '/rest/v1/rpc/gn_my_role':
             return self.js(ROLE[0])
-        if u.path.startswith('/rest/v1/rpc/gn_admin_'):   # 사용자 관리 흉내 (supabase/admin.sql)
+        if u.path.startswith('/rest/v1/rpc/gn_admin_'):   # 사용자 관리 흉내 (server/schema.sql)
             fn = u.path.rsplit('_', 1)[1]; b = json.loads(self.body() or b'{}')
             if ROLE[0] != 'hq':
                 return self.js({'code': '42501', 'message': '본사 직원만 할 수 있습니다'}, 403)

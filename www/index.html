@@ -274,7 +274,7 @@ nav.tabs.few button{flex:1 0 0}
     <!-- 제출서류: 제출서류 모듈 (처음 열 때 불러옴) -->
     <iframe class="frame off" id="fSubm" title="제출서류"></iframe>
 
-    <!-- 기성(회차별 서류) · 준공(서류 점검표): 제출서류 모듈을 같이 씀 / 클라우드: 니움클라우드 현장 폴더 (처음 열 때 불러옴) -->
+    <!-- 기성(회차별 서류) · 준공(서류 점검표): 제출서류 모듈을 같이 씀 / 클라우드: 현장 폴더 (처음 열 때 불러옴) -->
     <iframe class="frame off" id="fGisung" title="기성"></iframe>
     <iframe class="frame off" id="fJungong" title="준공"></iframe>
     <iframe class="frame off" id="fCloud" title="클라우드"></iframe>
@@ -384,7 +384,7 @@ nav.tabs.few button{flex:1 0 0}
           <div class="seg s3" role="group" aria-label="권한" id="afRole" style="margin-top:4px">
             <button data-role="hq" aria-pressed="false">본사 직원</button><button data-role="site" aria-pressed="true">현장관리자</button><button data-role="crew" aria-pressed="false">작업팀</button>
           </div></div>
-        <div><div class="lbl">클라우드 탭 (니움클라우드 현장 폴더)</div>
+        <div><div class="lbl">클라우드 탭 (현장 폴더)</div>
           <div class="seg s3" role="group" aria-label="클라우드 공유" id="afCloud" style="margin-top:4px">
             <button data-cloud="none" aria-pressed="false">공유 안 함</button><button data-cloud="read" aria-pressed="false">보기만</button><button data-cloud="write" aria-pressed="true">보기 · 올리기</button>
           </div></div>
@@ -394,7 +394,6 @@ nav.tabs.few button{flex:1 0 0}
       </div>
       <div class="card fm" id="afMore" hidden>
         <h2>비밀번호 다시 정하기</h2>
-        <p class="hint">같은 계정을 쓰는 그룹웨어 · 호비스 비밀번호도 함께 바뀝니다.</p>
         <div class="name" style="display:flex;gap:8px"><input type="text" id="afPw2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="새 비밀번호 (6자 이상)" style="flex:1;min-width:0"><button class="btn" id="afPwSave">바꾸기</button></div>
         <button class="btn danger" id="afDel">이 사람 권한 빼기</button>
         <p class="hint">권한을 빼면 이 앱 기록을 더 볼 수 없습니다. 로그인 계정은 다른 앱에서 쓸 수 있어 지우지 않습니다.</p>
@@ -771,7 +770,7 @@ function admOpenForm(u) {
   $('afName').value = u ? (u.name || '') : '';
   segSet('afRole', 'role', u ? u.role : 'crew'); segSet('afCloud', 'cloud', u ? u.cloud : 'none');
   $('afPw').value = ''; $('afPw2').value = ''; $('afErr').textContent = '';
-  $('afPwBox').hidden = !!u; $('afAcct').textContent = u ? '' : '로그인 계정이 없으면 새로 만들고, 그룹웨어 · 호비스에서 이미 쓰는 계정이면 비밀번호는 그대로 두고 권한만 줍니다.';
+  $('afPwBox').hidden = !!u; $('afAcct').textContent = u ? '' : '이 앱에서만 쓰는 계정입니다. 전에 만든 적이 있는 계정이면 비밀번호는 그대로 두고 권한만 줍니다.';
   $('afMore').hidden = !u;
   const self = u && u.email === (SST.email || '').toLowerCase();
   $('afDel').hidden = !!self;
@@ -787,7 +786,7 @@ $('afEmail').addEventListener('input', () => {
       const a = await STORE.admin.account(v);
       if (v !== $('afEmail').value.trim()) return;
       $('afPwBox').hidden = !!a.exists_account;
-      $('afAcct').textContent = a.member ? '이미 목록에 있는 사람입니다. 저장하면 이름 · 권한이 바뀝니다.' : a.exists_account ? '이미 있는 로그인 계정입니다 (그룹웨어 · 호비스 등). 비밀번호는 그대로 두고 이 앱 권한만 줍니다.' : '새 계정을 만듭니다. 처음 로그인할 비밀번호를 정해 주세요.';
+      $('afAcct').textContent = a.member ? '이미 목록에 있는 사람입니다. 저장하면 이름 · 권한이 바뀝니다.' : a.exists_account ? '전에 만든 계정입니다. 비밀번호는 그대로 두고 권한만 다시 줍니다.' : '새 계정을 만듭니다. 처음 로그인할 비밀번호를 정해 주세요.';
     } catch (e) {}
   }, 400);
 });
@@ -811,7 +810,7 @@ $('afSave').onclick = async () => {
 };
 $('afPwSave').onclick = async () => {
   const pw = $('afPw2').value; if (pw.length < 6) { toast('비밀번호는 6자 이상이어야 합니다'); return; }
-  if (!confirm(`${AF.email} 비밀번호를 바꿀까요?\n그룹웨어 · 호비스에서도 새 비밀번호로 로그인해야 합니다.`)) return;
+  if (!confirm(`${AF.email} 비밀번호를 바꿀까요?`)) return;
   try { await STORE.admin.password(AF.email, pw); $('afPw2').value = ''; toast('비밀번호를 바꿨습니다. 본인에게 새 비밀번호를 알려 주세요'); }
   catch (e) { toast(e.message); }
 };

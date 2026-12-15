@@ -8,7 +8,7 @@
   const CFG = window.APP_CONFIG || {};
   const READY = !!(CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
   const sb = READY ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'gn-auth-home' },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'gn-auth-own' },
     realtime: { params: { eventsPerSecond: 5 } },
   }) : null;
   const BUCKET = 'photos';
@@ -229,16 +229,16 @@
 
   /* ---------------- 동기화 ---------------- */
   let syncing = false, again = false, lastOk = 0, lastErr = '', timer = 0, chan = null;
-  /* 사용 허용 목록: 서버(public.gn_members)에 등록된 계정만 기록을 읽고 쓸 수 있음 (supabase/members.sql)
+  /* 사용 허용 목록: 서버(public.gn_members)에 등록된 계정만 기록을 읽고 쓸 수 있음 (server/schema.sql)
      등록 안 된 계정은 로그인은 되지만 서버가 기록을 0건으로 돌려주고 저장을 거절함 → 빈 화면 + 알 수 없는 오류 대신 바로 알려 줌 */
   let access = null, accessAt = 0; // access: null 아직 모름 · true 허용 · false 목록에 없음
   const denied = () => access === false || (access === null && !!myId() && localStorage.getItem('gn-denied') === myId());
   const DENY_MSG = () => `이 계정(${localStorage.getItem('gn-email') || '-'})은 공릉천교 앱 사용 허용 목록에 없습니다. 관리자에게 계정 등록을 요청하세요. 등록되면 자동으로 동기화됩니다.`;
-  /* 권한: hq 본사 직원 · site 현장관리자 · crew 작업팀 (supabase/admin.sql). 권한 칸이 없는 예전 서버면 site 로 봄
+  /* 권한: hq 본사 직원 · site 현장관리자 · crew 작업팀 (server/schema.sql). 권한 칸이 없는 예전 서버면 site 로 봄
      작업팀은 작업일보(reports + 일보와 같이 저장되는 config/site) · 현장사진(photos, photoimg) · 공지 댓글(ncmt/<내 ID>_…) · 자기 이름만 저장 (서버 gn_doc_write 와 같게) */
   let role = localStorage.getItem('gn-role') || '';
   const isCrew = () => role === 'crew';
-  /* 작업팀 공지 댓글: 서버 규칙(supabase/notice.sql)이 바뀌기 전이면 서버가 거절하고, 거절된 한 건 때문에 작업일보까지 못 올라가므로
+  /* 작업팀 공지 댓글: 서버 규칙(gn_doc_write)이 바뀌기 전이면 서버가 거절하고, 거절된 한 건 때문에 작업일보까지 못 올라가므로
      서버가 허용한다고 확인된 뒤에만 쓰게 함 */
   let cmtOk = localStorage.getItem('gn-cmt') === '1';
   const canComment = () => !!myId() && (!isCrew() || cmtOk);
@@ -476,7 +476,7 @@
         if (!navigator.onLine) throw new Error('사용자 관리는 인터넷 연결이 필요합니다');
         const { data, error } = await sb.rpc(fn, args || {});
         if (error) {
-          if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) throw new Error('서버에 사용자 관리 설정이 아직 없습니다 (supabase/admin.sql 을 한 번 실행하세요)');
+          if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) throw new Error('서버에 사용자 관리 설정이 아직 없습니다 (server/schema.sql)');
           throw new Error(error.message || String(error));
         }
         return data;
@@ -487,7 +487,7 @@
       password(email, pw) { return this.call('gn_admin_password', { p_email: email, p_password: pw }); },
       remove(email) { return this.call('gn_admin_remove', { p_email: email }); },
     },
-    sb,                                  // 클라우드 탭이 니움클라우드(groupware)를 읽고 쓸 때 씀
+    sb,                                  // 클라우드 탭이 폴더 목록(groupware 스키마)과 파일을 읽고 쓸 때 씀
     db, assets, downloads, user,
     async setName(name) { const id = myId(); if (!id) return; const cur = colMap('users').get(id) || {}; await write('users', id, { ...cur, name }); },
     myName: () => { const u = colMap('users').get(myId()); return (u && u.name) || ''; },

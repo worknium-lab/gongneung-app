@@ -311,7 +311,7 @@ body.viewing #viewPane{display:flex;flex:1;min-width:0}
     <div class="hd"><h2>클라우드에서 고르기</h2><button class="ico" id="ckClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="crumb2">
       <button class="ico" id="ckUp" aria-label="위 폴더로" hidden><svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="tt"><span id="ckPath">니움클라우드</span><b id="ckName">클라우드</b></div>
+      <div class="tt"><span id="ckPath">클라우드</span><b id="ckName">클라우드</b></div>
     </div>
     <div class="bd" id="ckBody" style="padding:0 6px 16px"></div>
     <div class="ft2"><span id="ckCnt">0개 고름</span><button class="btn pri" id="ckOk" disabled>넣기</button></div>
@@ -677,7 +677,7 @@ $('pkBody').onclick = e => {
 $('pkClose').onclick = () => $('pkOv').hidden = true;
 $('pkOk').onclick = () => { const order = PHOTOS.map(p => p.id).filter(id => PK.has(id)); ED.photos = order; $('pkOv').hidden = true; edFiles(); };
 
-/* 클라우드에서 고르기: 니움클라우드(클라우드 탭과 같은 폴더)에서 파일을 받아 새 첨부로 넣음.
+/* 클라우드에서 고르기: 클라우드 탭과 같은 폴더에서 파일을 받아 새 첨부로 넣음.
    넣은 뒤에는 보통 첨부와 똑같이 files 버킷에 사본이 저장됨 (클라우드 원본이 바뀌거나 지워져도 서류 첨부는 그대로). 고를 때만 인터넷 필요 */
 const CSB = (() => { try { return window.parent !== window && window.parent.STORE ? window.parent.STORE.sb : null; } catch (e) { return null; } })();
 const cgw = () => CSB.schema('groupware');
@@ -721,7 +721,7 @@ async function ckLoad() {
   const my = ++CK.seq, c = ckCur();
   $('ckUp').hidden = CK.path.length <= (CK.single ? 1 : 0);
   $('ckName').textContent = c ? c.name : '클라우드';
-  $('ckPath').textContent = c ? ['니움클라우드', ...CK.path.slice(0, -1).map(p => p.name)].join(' › ') : '니움클라우드';
+  $('ckPath').textContent = c ? ['클라우드', ...CK.path.slice(0, -1).map(p => p.name)].join(' › ') : '클라우드';
   if (!c) { CK.items = CK.roots; return ckRender(); }
   ckMsg('불러오는 중…');
   try {
@@ -735,10 +735,10 @@ async function ckLoad() {
   } catch (e) { if (my === CK.seq) { console.warn(e); ckMsg(ckFail(e), true); } }
 }
 function ckRender() {
-  if (!CK.items.length) return ckMsg(ckCur() ? '빈 폴더입니다.' : '이 계정으로 볼 수 있는 클라우드 폴더가 없습니다. 니움클라우드(admin)에서 현장 폴더를 이 계정에 공유해야 합니다.');
+  if (!CK.items.length) return ckMsg(ckCur() ? '빈 폴더입니다.' : '이 계정으로 볼 수 있는 클라우드 폴더가 없습니다. 본사 직원이 「사용자 관리」에서 이 계정에 클라우드를 열어 줘야 합니다.');
   const dir = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>';
   $('ckBody').innerHTML = CK.items.map(it => {
-    if (it.is_folder) return `<button class="crow" data-id="${esc(it.id || '')}"><span class="ic">${dir}</span><span class="nm"><b>${esc(it.name)}</b>${it.mine ? '<span>내 니움클라우드</span>' : ''}</span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>`;
+    if (it.is_folder) return `<button class="crow" data-id="${esc(it.id || '')}"><span class="ic">${dir}</span><span class="nm"><b>${esc(it.name)}</b>${it.mine ? '<span>내 파일</span>' : ''}</span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>`;
     const big = (it.size || 0) > MAXB, on = CK.sel.has(it.id);
     return `<button class="crow" data-id="${esc(it.id)}" aria-pressed="${on}" ${big ? 'disabled' : ''}><span class="ic">${esc(kind(it) === 'img' ? '사진' : (ext(it.name).toUpperCase().slice(0, 4) || '파일'))}</span><span class="nm"><b>${esc(it.name)}</b><span>${fmtSize(it.size || 0)}${big ? ' · 50MB 넘어 넣을 수 없음' : ''} · ${String(it.updated_at || '').slice(0, 10).replace(/-/g, '.')}</span></span><i>${on ? '✓' : ''}</i></button>`;
   }).join('');

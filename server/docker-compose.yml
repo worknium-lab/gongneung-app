@@ -1,0 +1,149 @@
+# 공릉천교 현장 앱 전용 서버 (로그인 계정 · 기록 · 사진 · 첨부 · 클라우드 폴더 — 다른 프로그램과 나눠 쓰지 않음)
+#   만들기: bash server/up.sh
+name: ${STACK_NAME:-gongneung-supabase}
+
+services:
+  db:
+    container_name: ${STACK_NAME:-gongneung-supabase}-db
+    image: supabase/postgres:17.6.1.136
+    restart: unless-stopped
+    volumes:
+      - ./db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ./volumes/db/data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"], interval: 5s, timeout: 5s, retries: 20 }
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: 3600
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
+
+  auth:
+    image: supabase/gotrue:v2.197.0
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"], interval: 5s, timeout: 5s, retries: 10 }
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${SITE_URL:?}
+      GOTRUE_SITE_URL: ${SITE_URL:?}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_DISABLE_SIGNUP: "true"             # 계정은 관리자만 만듦
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
+      GOTRUE_JWT_ISSUER: ${SITE_URL:?}
+
+  rest:
+    image: postgrest/postgrest:v14.18
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS:-public,groupware}
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_EXTRA_SEARCH_PATH: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET:?}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+
+  realtime:
+    image: supabase/realtime:v2.143.3
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: "SET search_path TO _realtime"
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?}
+      API_JWT_SECRET: ${JWT_SECRET}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+
+  storage:
+    image: supabase/storage-api:v1.81.0
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy }, rest: { condition: service_started } }
+    healthcheck: { test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"], interval: 5s, timeout: 5s, retries: 20 }
+    environment:
+      ANON_KEY: ${ANON_KEY:?}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY:?}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      FILE_SIZE_LIMIT: 53687091200             # 50GB (클라우드 탭은 6MB 조각으로 올림)
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"   # 이어 올리기 주소에 앞 경로(gateway.conf 의 X-Forwarded-Prefix)를 붙이게
+      STORAGE_PUBLIC_URL: ${SITE_URL:?}
+      TUS_URL_EXPIRY_MS: 86400000
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      GLOBAL_S3_BUCKET: stub
+      TENANT_ID: stub
+      REGION: stub
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes:
+      - ./volumes/storage:/var/lib/storage
+
+  # 클라우드 탭 미리보기 변환기 (그룹웨어 저장소 deploy/homeserver/preview 로 만든 이미지를 같이 씀, 자료는 이 서버 것만 봄)
+  preview:
+    image: cloud-preview:latest
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 2
+    environment:
+      SUPA: http://gateway:8000
+      ANON_KEY: ${ANON_KEY:?}
+      PUBLIC_API: ${SITE_URL:?}/gongneung-api
+      SECRET: ${PREVIEW_SECRET:?}
+      CACHE_MAX_GB: 3
+    volumes:
+      - preview-cache:/cache
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [auth, rest, realtime, storage]
+    ports:   # 서버 안에서만: 127.0.0.1(점검) · 172.17.0.1(현장 앱 웹 · API 컨테이너)
+      - "127.0.0.1:${GATEWAY_PORT:-8103}:8000"
+      - "${DOCKER_HOST_IP:-172.17.0.1}:${GATEWAY_PORT:-8103}:8000"
+    networks:
+      default:
+      front: { aliases: ["${FRONT_ALIAS:-gongneung-api}"] }   # 홈페이지 nginx 가 /gongneung-api/ 를 여기로 넘김
+    volumes:
+      - ./gateway.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  db-config:
+  preview-cache:
+
+networks:
+  front:
+    name: server-run_default
+    external: true
